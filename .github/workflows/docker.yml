@@ -40,7 +40,6 @@ permissions:
   contents: read
 
 env:
-  # image name used on docker hub (and as the local tag during smoke test)
   IMAGE_NAME: xray-core
 
 concurrency:
@@ -48,9 +47,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # 0. decide which Xray-core release to build and which tags to publish
-  # ---------------------------------------------------------------------------
   resolve:
     name: resolve Xray-core version
     runs-on: ubuntu-latest
@@ -106,9 +102,6 @@ jobs:
 
           echo "resolved Xray-core ${version} (publish_latest=${publish_latest})"
 
-  # ---------------------------------------------------------------------------
-  # 1. build the image for amd64 and prove that keygen + configs are valid
-  # ---------------------------------------------------------------------------
   smoke:
     name: smoke test (keygen + xray -test)
     needs: resolve
@@ -139,16 +132,30 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: generate a fresh key set
+      - name: generate a fresh key set (all six encryption modes + Hy2)
         run: |
-          mkdir -p smoke-data
-          docker run --rm \
-            -e LISTEN_PORT=443 \
-            -e PUBLIC_PORT=443 \
-            -e SERVER_ADDR=127.0.0.1 \
-            -e NODE_NAME=ci-smoke \
-            -v "$PWD/smoke-data:/data" \
-            local/xray-node:smoke keygen
+          mkdir -p smoke-data/certs
+          openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+            -keyout smoke-data/certs/privkey.pem \
+            -out smoke-data/certs/fullchain.pem \
+            -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" 2>/dev/null
+          for enc in x25519-native x25519-xorpub x25519-random \
+                     mlkem768-native mlkem768-xorpub mlkem768-random; do
+            docker run --rm \
+              -e LISTEN_PORT=443 -e PUBLIC_PORT=443 \
+              -e HY2_PUBLIC_PORT=8443 \
+              -e SERVER_ADDR=127.0.0.1 -e CERT_HOST=127.0.0.1 \
+              -e NODE_NAME=ci-smoke -e VLESS_ENC="$enc" \
+              -v "$PWD/smoke-data:/data" \
+              local/xray-node:smoke keygen
+            mode="${enc##*-}"
+            grep -q "mlkem768x25519plus\.${mode}\.600s" smoke-data/server.json
+            sudo grep -q "mlkem768x25519plus\.${mode}\.0rtt" smoke-data/client.json
+            grep -q '"protocol": "hysteria"' smoke-data/server.json
+            sudo grep -q '^hysteria2://' smoke-data/hy2-link.txt
+            test "$(sudo cat smoke-data/links.txt | wc -l)" = "2"
+            echo "ok $enc"
+          done
 
       - name: assert generated artifacts
         run: |
@@ -156,26 +163,24 @@ jobs:
           test -s smoke-data/server.json
           test -s smoke-data/keys.env
           test -s smoke-data/vless-link.txt
+          test -s smoke-data/hy2-link.txt
+          test -s smoke-data/links.txt
           test -s smoke-data/client.json
           test -s smoke-data/connection-info.txt
           test "$(stat -c %a smoke-data/keys.env)" = "600"
-          # post-quantum VLESS encryption (ML-KEM-768)
-          grep -q 'mlkem768x25519plus.native.600s' smoke-data/server.json
-          sudo grep -q 'mlkem768x25519plus.native.0rtt' smoke-data/client.json
-          # REALITY + XHTTP + Vision + camouflage host
+          grep -q 'mlkem768x25519plus.random.600s' smoke-data/server.json
+          sudo grep -q 'mlkem768x25519plus.random.0rtt' smoke-data/client.json
           grep -q '"security": "reality"' smoke-data/server.json
           grep -q '"network": "xhttp"' smoke-data/server.json
           grep -q 'xtls-rprx-vision' smoke-data/server.json
           grep -q 'www.lovelive-anime.jp' smoke-data/server.json
-          # client config points at the node and ships local inbounds
           sudo grep -q '"protocol": "vless"' smoke-data/client.json
           sudo grep -q '"port": 10808' smoke-data/client.json
           sudo grep -q '"port": 10809' smoke-data/client.json
-          # share link carries the right query params for v2rayN
-          grep -q 'type=xhttp' smoke-data/vless-link.txt
-          grep -q 'security=reality' smoke-data/vless-link.txt
-          grep -q 'encryption=mlkem768x25519plus' smoke-data/vless-link.txt
-          grep -q 'flow=xtls-rprx-vision' smoke-data/vless-link.txt
+          sudo grep -q 'type=xhttp' smoke-data/vless-link.txt
+          sudo grep -q 'security=reality' smoke-data/vless-link.txt
+          sudo grep -q 'encryption=mlkem768x25519plus' smoke-data/vless-link.txt
+          sudo grep -q 'flow=xtls-rprx-vision' smoke-data/vless-link.txt
 
       - name: re-validate configs with the shipped binary
         run: |
@@ -196,15 +201,12 @@ jobs:
             echo "generated link (truncated):"
             echo ""
             echo '```'
-            cut -c1-160 smoke-data/vless-link.txt
+            sudo cut -c1-160 smoke-data/vless-link.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           XRAY_VERSION: ${{ needs.resolve.outputs.version }}
 
-  # ---------------------------------------------------------------------------
-  # 2. multi-arch build & push (amd64 + arm64)
-  # ---------------------------------------------------------------------------
   publish:
     name: publish (ghcr.io + docker hub)
     needs: [resolve, smoke]
@@ -235,7 +237,6 @@ jobs:
           fi
           echo "building Xray-core ${XRAY_VERSION} (${XRAY_IMAGE})"
 
-      # ---------------------------- ghcr.io -----------------------------------
       - name: login to ghcr.io
         uses: docker/login-action@v4
         with:
@@ -252,8 +253,8 @@ jobs:
             type=raw,value=v${{ needs.resolve.outputs.version }}
             type=raw,value=latest,enable=${{ needs.resolve.outputs.publish_latest }}
           labels: |
-            org.opencontainers.image.title=Xray XHTTP + REALITY + VLESS Encryption node
-            org.opencontainers.image.description=One-click Xray node: XHTTP + VLESS Encryption (ML-KEM-768) + XTLS Vision + REALITY, keys auto generated
+            org.opencontainers.image.title=EasyXray VLESS + Hysteria2 node
+            org.opencontainers.image.description=EasyXray one-click node: VLESS XHTTP + Vision + REALITY (TCP) and Hysteria2 (UDP), keys auto generated
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=v${{ needs.resolve.outputs.version }}
             org.opencontainers.image.base.name=ghcr.io/xtls/xray-core:${{ needs.resolve.outputs.version }}
@@ -272,7 +273,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # ---------------------------- docker hub --------------------------------
       - name: login to docker hub
         if: env.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@v4
@@ -290,8 +290,8 @@ jobs:
             type=raw,value=v${{ needs.resolve.outputs.version }}
             type=raw,value=latest,enable=${{ needs.resolve.outputs.publish_latest }}
           labels: |
-            org.opencontainers.image.title=Xray XHTTP + REALITY + VLESS Encryption node
-            org.opencontainers.image.description=One-click Xray node: XHTTP + VLESS Encryption (ML-KEM-768) + XTLS Vision + REALITY, keys auto generated
+            org.opencontainers.image.title=EasyXray VLESS + Hysteria2 node
+            org.opencontainers.image.description=EasyXray one-click node: VLESS XHTTP + Vision + REALITY (TCP) and Hysteria2 (UDP), keys auto generated
             org.opencontainers.image.version=v${{ needs.resolve.outputs.version }}
             org.opencontainers.image.base.name=ghcr.io/xtls/xray-core:${{ needs.resolve.outputs.version }}
 

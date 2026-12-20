@@ -1,24 +1,6 @@
 #!/bin/sh
-# =============================================================================
-#  One-click Xray node:
-#      XHTTP (transport) + REALITY (security) + VLESS Encryption (ML-KEM-768)
-#      + XTLS Vision (flow=xtls-rprx-vision)
-#
-#  Behaviour
-#    * first start  : generate UUID / x25519 keypair / shortId / vlessenc pair
-#                     and persist them in $DATA_DIR/keys.env (0600)
-#    * every start   : re-render server.json, the vless:// link and a human
-#                     readable summary from keys.env + env vars
-#    * sub commands  : entrypoint.sh keygen [--force]   # keys only, no server
-#
-#  Env vars (all optional)
-#    LISTEN_PORT   port xray listens on inside the container     (default 443)
-#    PUBLIC_PORT   port reachable from outside, used in the link (default 443)
-#    SNI           camouflage site / REALITY target host   (default www.lovelive-anime.jp)
-#    SERVER_ADDR   public IP or domain of the VPS, empty = auto detect
-#    NODE_NAME     node name shown in the client                (ASCII only)
-#    REGEN         1 = throw the old keys away on this start
-# =============================================================================
+# EasyXray node entrypoint. Secrets persist in $DATA_DIR/keys.env (0600) so
+# restarts and image updates never invalidate deployed clients.
 set -eu
 umask 022
 
@@ -26,65 +8,88 @@ DATA_DIR="${DATA_DIR:-/data}"
 XRAY_BIN="${XRAY_BIN:-xray}"
 LISTEN_PORT="${LISTEN_PORT:-443}"
 PUBLIC_PORT="${PUBLIC_PORT:-443}"
+HY2_LISTEN_PORT="${HY2_LISTEN_PORT:-443}"
+HY2_PUBLIC_PORT="${HY2_PUBLIC_PORT:-443}"
 SNI="${SNI:-www.lovelive-anime.jp}"
 SERVER_ADDR="${SERVER_ADDR:-}"
-NODE_NAME="${NODE_NAME:-XHTTP-Reality-PQ}"
+CERT_HOST="${CERT_HOST:-}"
+NODE_NAME="${NODE_NAME:-EasyXray}"
+VLESS_ENC="${VLESS_ENC:-mlkem768-native}"
 REGEN="${REGEN:-0}"
 
 KEYS_FILE="$DATA_DIR/keys.env"
 SERVER_JSON="$DATA_DIR/server.json"
 CLIENT_JSON="$DATA_DIR/client.json"
 LINK_FILE="$DATA_DIR/vless-link.txt"
+HY2_LINK_FILE="$DATA_DIR/hy2-link.txt"
+LINKS_FILE="$DATA_DIR/links.txt"
 INFO_FILE="$DATA_DIR/connection-info.txt"
+CERT_FILE="$DATA_DIR/certs/fullchain.pem"
+KEY_FILE="$DATA_DIR/certs/privkey.pem"
 
 MODE="${1:-run}"
 FORCE=0
 if [ "${2:-}" = "--force" ]; then FORCE=1; fi
 
-log()  { printf '[entrypoint] %s\n' "$*"; }
-die()  { printf '[entrypoint] ERROR: %s\n' "$*" >&2; exit 1; }
+log() { printf '[entrypoint] %s\n' "$*"; }
+die() {
+    printf '[entrypoint] ERROR: %s\n' "$*" >&2
+    exit 1
+}
 
-# ----------------------------------------------------------------------------- helpers
-rand_hex() { # $1 = how many hex chars (even number), derived from a fresh v4 uuid
+case "$VLESS_ENC" in
+x25519-native | x25519-xorpub | x25519-random)
+    ENC_AUTH="x25519"
+    ENC_MODE="${VLESS_ENC#x25519-}"
+    ;;
+mlkem768-native | mlkem768-xorpub | mlkem768-random)
+    ENC_AUTH="mlkem768"
+    ENC_MODE="${VLESS_ENC#mlkem768-}"
+    ;;
+*)
+    die "invalid VLESS_ENC '$VLESS_ENC' (want x25519|mlkem768 - native|xorpub|random)"
+    ;;
+esac
+
+rand_hex() {
     "$XRAY_BIN" uuid | tr -d '-' | cut -c1-"$1"
 }
 
-parse_x25519() { # reads "PrivateKey: ..." / "Password (PublicKey): ..." of any recent core
+parse_x25519() {
     sed -n 's/^[Pp]rivate[[:space:]]*[Kk]ey:[[:space:]]*//p' | head -n 1
 }
 
 parse_x25519_pub() {
     sed -n -e 's/^[Pp]assword[[:space:]]*([Pp]ublic[[:space:]]*[Kk]ey):[[:space:]]*//p' \
-           -e 's/^[Pp]ublic[[:space:]]*[Kk]ey:[[:space:]]*//p' | head -n 1
+        -e 's/^[Pp]ublic[[:space:]]*[Kk]ey:[[:space:]]*//p' | head -n 1
 }
 
-gen_secrets() {
-    log "generating a fresh key set with: $("$XRAY_BIN" version | head -n 1)"
+# $1 = Authentication label as printed by `xray vlessenc`, $2 = decryption|encryption
+parse_vlessenc() {
+    awk -v label="Authentication: $1" -v field="\"$2\"" '
+        index($0, label) == 1 { f = 1 }
+        f && index($0, field) {
+            sub(/^.*:[[:space:]]*"/, ""); sub(/"$/, ""); print; exit
+        }'
+}
 
-    UUID=$("$XRAY_BIN" uuid) || die "'xray uuid' failed"
-    # REALITY shortId: 8 random bytes -> 16 hex chars (must be even, <= 16)
-    SID=$(rand_hex 16) || die "shortId generation failed"
-    # unguessable XHTTP path, looks like a normal api route
-    XPATH="/$(rand_hex 12)" || die "path generation failed"
-    SPX="/"
+gen_vlessenc_pairs() {
+    _v=$("$XRAY_BIN" vlessenc) || die "'xray vlessenc' failed (need core >= 25.10)"
+    if [ -z "${DEC_X25519:-}" ]; then
+        DEC_X25519=$(printf '%s\n' "$_v" | parse_vlessenc "X25519" decryption)
+        ENC_X25519=$(printf '%s\n' "$_v" | parse_vlessenc "X25519" encryption)
+    fi
+    if [ -z "${DEC_MLKEM768:-}" ]; then
+        DEC_MLKEM768=$(printf '%s\n' "$_v" | parse_vlessenc "ML-KEM-768" decryption)
+        ENC_MLKEM768=$(printf '%s\n' "$_v" | parse_vlessenc "ML-KEM-768" encryption)
+    fi
+    [ -n "$DEC_X25519" ] && [ -n "$ENC_X25519" ] &&
+        [ -n "$DEC_MLKEM768" ] && [ -n "$ENC_MLKEM768" ] ||
+        die "'xray vlessenc' output incomplete (need core >= 25.10)"
+}
 
-    _x=$("$XRAY_BIN" x25519) || die "'xray x25519' failed"
-    PRIV=$(printf '%s\n' "$_x" | parse_x25519)
-    PUB=$(printf '%s\n' "$_x" | parse_x25519_pub)
-    [ -n "$PRIV" ] && [ -n "$PUB" ] || die "cannot parse 'xray x25519' output (core too old?)"
-
-    # VLESS Encryption: official helper prints two pairs, we take the
-    # "Authentication: ML-KEM-768" one, i.e. the post-quantum one.
-    _v=$("$XRAY_BIN" vlessenc) || die "'xray vlessenc' failed"
-    DEC=$(printf '%s\n' "$_v" | awk '
-        /Authentication: ML-KEM-768/ { f = 1 }
-        f && /"decryption"/ { sub(/^.*"decryption"[[:space:]]*:[[:space:]]*"/, ""); sub(/"$/, ""); print; exit }')
-    ENC=$(printf '%s\n' "$_v" | awk '
-        /Authentication: ML-KEM-768/ { f = 1 }
-        f && /"encryption"/ { sub(/^.*"encryption"[[:space:]]*:[[:space:]]*"/, ""); sub(/"$/, ""); print; exit }')
-    [ -n "$DEC" ] && [ -n "$ENC" ] || die "'xray vlessenc' gave no ML-KEM-768 pair (need core >= 25.10)"
-
-    cat > "$KEYS_FILE" <<EOF
+write_keys() {
+    cat >"$KEYS_FILE" <<EOF
 # generated by entrypoint.sh - DO NOT EDIT, DO NOT SHARE, BACK THIS FILE UP
 UUID='$UUID'
 SID='$SID'
@@ -92,10 +97,29 @@ XPATH='$XPATH'
 SPX='$SPX'
 PRIV='$PRIV'
 PUB='$PUB'
-DEC='$DEC'
-ENC='$ENC'
+DEC_X25519='$DEC_X25519'
+ENC_X25519='$ENC_X25519'
+DEC_MLKEM768='$DEC_MLKEM768'
+ENC_MLKEM768='$ENC_MLKEM768'
+HY2_AUTH='$HY2_AUTH'
 EOF
     chmod 600 "$KEYS_FILE"
+}
+
+gen_secrets() {
+    log "generating a fresh key set with: $("$XRAY_BIN" version | head -n 1)"
+    UUID=$("$XRAY_BIN" uuid) || die "'xray uuid' failed"
+    HY2_AUTH=$("$XRAY_BIN" uuid) || die "'xray uuid' failed"
+    SID=$(rand_hex 16) || die "shortId generation failed"
+    XPATH="/$(rand_hex 12)" || die "path generation failed"
+    SPX="/"
+    _x=$("$XRAY_BIN" x25519) || die "'xray x25519' failed"
+    PRIV=$(printf '%s\n' "$_x" | parse_x25519)
+    PUB=$(printf '%s\n' "$_x" | parse_x25519_pub)
+    [ -n "$PRIV" ] && [ -n "$PUB" ] || die "cannot parse 'xray x25519' output (core too old?)"
+    DEC_X25519="" ENC_X25519="" DEC_MLKEM768="" ENC_MLKEM768=""
+    gen_vlessenc_pairs
+    write_keys
     log "secrets written to $KEYS_FILE"
 }
 
@@ -104,6 +128,28 @@ load_or_gen_secrets() {
         log "reusing secrets from $KEYS_FILE"
         # shellcheck disable=SC1090
         . "$KEYS_FILE"
+        # Pre-EasyXray keys.env only carried the ML-KEM-768 pair as DEC/ENC;
+        # fill the gaps in place so upgrades keep every deployed client valid.
+        _dirty=0
+        if [ -z "${DEC_MLKEM768:-}" ] && [ -n "${DEC:-}" ]; then
+            DEC_MLKEM768="$DEC"
+            ENC_MLKEM768="$ENC"
+            _dirty=1
+        fi
+        if [ -z "${DEC_X25519:-}" ] || [ -z "${DEC_MLKEM768:-}" ]; then
+            DEC_X25519="${DEC_X25519:-}" ENC_X25519="${ENC_X25519:-}"
+            DEC_MLKEM768="${DEC_MLKEM768:-}" ENC_MLKEM768="${ENC_MLKEM768:-}"
+            gen_vlessenc_pairs
+            _dirty=1
+        fi
+        if [ -z "${HY2_AUTH:-}" ]; then
+            HY2_AUTH=$("$XRAY_BIN" uuid) || die "'xray uuid' failed"
+            _dirty=1
+        fi
+        if [ "$_dirty" = "1" ]; then
+            write_keys
+            log "keys.env upgraded in place (existing clients unaffected)"
+        fi
         return
     fi
     if [ -f "$KEYS_FILE" ]; then
@@ -111,6 +157,18 @@ load_or_gen_secrets() {
         mv -f "$KEYS_FILE" "$KEYS_FILE.bak.$(date +%Y%m%d%H%M%S)" 2>/dev/null || rm -f "$KEYS_FILE"
     fi
     gen_secrets
+}
+
+# Both authentication pairs are stored, so switching VLESS_ENC only re-renders
+# configs; the appearance mode is the second dot-segment of the string.
+select_encryption() {
+    if [ "$ENC_AUTH" = "x25519" ]; then
+        DEC=$(printf '%s' "$DEC_X25519" | sed "s/\\.native\\./.$ENC_MODE./")
+        ENC=$(printf '%s' "$ENC_X25519" | sed "s/\\.native\\./.$ENC_MODE./")
+    else
+        DEC=$(printf '%s' "$DEC_MLKEM768" | sed "s/\\.native\\./.$ENC_MODE./")
+        ENC=$(printf '%s' "$ENC_MLKEM768" | sed "s/\\.native\\./.$ENC_MODE./")
+    fi
 }
 
 resolve_addr() {
@@ -121,16 +179,72 @@ resolve_addr() {
     for _u in "https://api.ipify.org" "https://ifconfig.me/ip" "https://ipinfo.io/ip"; do
         _ip=$(wget -qO- -T 5 "$_u" 2>/dev/null | tr -d '[:space:]') || true
         case "$_ip" in
-            ""|*[!0-9a-fA-F:.]*) continue ;;
-            *) ADDR="$_ip"; log "detected public address: $ADDR"; return 0 ;;
+        "" | *[!0-9a-fA-F:.]*) continue ;;
+        *)
+            ADDR="$_ip"
+            log "detected public address: $ADDR"
+            return 0
+            ;;
         esac
     done
     ADDR="YOUR_SERVER_IP"
-    log "WARN: public address unknown, set SERVER_ADDR in .env (link will use a placeholder)"
+    log "WARN: public address unknown, set SERVER_ADDR in .env (links will use a placeholder)"
+}
+
+# Hysteria2 needs a real certificate, so its inbound only exists once
+# manage.sh has issued one (IP or domain) into data/certs/.
+hy2_enabled() {
+    [ -s "$CERT_FILE" ] && [ -s "$KEY_FILE" ]
 }
 
 render_server() {
-    cat > "$SERVER_JSON" <<EOF
+    _hy2_inbound=""
+    if hy2_enabled; then
+        _hy2_inbound=",
+    {
+      \"tag\": \"hysteria2\",
+      \"listen\": \"0.0.0.0\",
+      \"port\": $HY2_LISTEN_PORT,
+      \"protocol\": \"hysteria\",
+      \"settings\": {
+        \"version\": 2,
+        \"users\": [
+          {
+            \"auth\": \"$HY2_AUTH\",
+            \"email\": \"default\"
+          }
+        ]
+      },
+      \"streamSettings\": {
+        \"method\": \"hysteria\",
+        \"security\": \"tls\",
+        \"tlsSettings\": {
+          \"alpn\": [
+            \"h3\"
+          ],
+          \"certificates\": [
+            {
+              \"certificateFile\": \"$CERT_FILE\",
+              \"keyFile\": \"$KEY_FILE\"
+            }
+          ]
+        },
+        \"hysteriaSettings\": {
+          \"version\": 2,
+          \"auth\": \"$HY2_AUTH\"
+        }
+      },
+      \"sniffing\": {
+        \"enabled\": true,
+        \"destOverride\": [
+          \"http\",
+          \"tls\",
+          \"quic\"
+        ]
+      }
+    }"
+    fi
+    cat >"$SERVER_JSON" <<EOF
 {
   "log": {
     "loglevel": "warning"
@@ -177,7 +291,7 @@ render_server() {
           "quic"
         ]
       }
-    }
+    }$_hy2_inbound
   ],
   "outbounds": [
     {
@@ -211,7 +325,7 @@ EOF
 }
 
 render_client() {
-    cat > "$CLIENT_JSON" <<EOF
+    cat >"$CLIENT_JSON" <<EOF
 {
   "log": {
     "loglevel": "warning"
@@ -316,24 +430,38 @@ EOF
     chmod 600 "$CLIENT_JSON"
 }
 
-write_link_and_info() {
+write_links_and_info() {
     _path_enc=$(printf '%s' "$XPATH" | sed 's|/|%2F|g')
     _spx_enc=$(printf '%s' "$SPX" | sed 's|/|%2F|g')
     _name_enc=$(printf '%s' "$NODE_NAME" | sed 's| |%20|g')
-    # IPv6 literals must be bracketed inside a URI
     _link_addr="$ADDR"
     case "$ADDR" in
-        *:*) _link_addr="[$ADDR]" ;;
+    *:*) _link_addr="[$ADDR]" ;;
     esac
     LINK="vless://$UUID@$_link_addr:$PUBLIC_PORT?encryption=$ENC&flow=xtls-rprx-vision&security=reality&sni=$SNI&fp=chrome&pbk=$PUB&sid=$SID&spx=$_spx_enc&type=xhttp&mode=auto&path=$_path_enc#$_name_enc"
-    printf '%s\n' "$LINK" > "$LINK_FILE"
+    printf '%s\n' "$LINK" >"$LINK_FILE"
+    printf '%s\n' "$LINK" >"$LINKS_FILE"
 
-    cat > "$INFO_FILE" <<EOF
-Xray node: XHTTP + VLESS Encryption (ML-KEM-768) + Vision + REALITY
+    HY2_SNI="${CERT_HOST:-$ADDR}"
+    HY2_LINK=""
+    if hy2_enabled; then
+        HY2_LINK="hysteria2://$HY2_AUTH@$_link_addr:$HY2_PUBLIC_PORT?sni=$HY2_SNI&insecure=0#${_name_enc}-Hy2"
+        printf '%s\n' "$HY2_LINK" >"$HY2_LINK_FILE"
+        printf '%s\n' "$HY2_LINK" >>"$LINKS_FILE"
+    else
+        rm -f "$HY2_LINK_FILE"
+    fi
+    chmod 600 "$LINK_FILE" "$LINKS_FILE"
+    [ -n "$HY2_LINK" ] && chmod 600 "$HY2_LINK_FILE"
+
+    cat >"$INFO_FILE" <<EOF
+EasyXray nodes: VLESS (XHTTP + Vision + REALITY) + Hysteria2
 generated: $(date -u '+%Y-%m-%d %H:%M:%SZ')
 
 address    : $ADDR
-port       : $PUBLIC_PORT
+vless_port : $PUBLIC_PORT
+hy2_port   : $HY2_PUBLIC_PORT
+encryption : $VLESS_ENC
 uuid       : $UUID
 sni        : $SNI
 publicKey  : $PUB
@@ -342,16 +470,19 @@ path       : $XPATH
 mode       : auto
 flow       : xtls-rprx-vision
 spiderX    : $SPX
-encryption : $ENC
+vless_enc  : $ENC
+hy2_auth   : $HY2_AUTH
+hy2_sni    : $HY2_SNI
+hy2_ready  : $(hy2_enabled && echo yes || echo "no (waiting for IP/domain certificate)")
 
 How to use:
-  1) copy the link below, in v2rayN press Ctrl+V (import from clipboard)
+  1) copy a link from links.txt, in v2rayN / Shadowrocket import from clipboard
   2) or run an Xray client with: $CLIENT_JSON
 EOF
+    chmod 600 "$INFO_FILE"
 }
 
 validate() {
-    # xray prints config errors on stdout, so merge both streams
     if ! "$XRAY_BIN" run -test -c "$SERVER_JSON" >"$DATA_DIR/.validate.err" 2>&1; then
         log "server.json did not pass 'xray run -test':"
         sed 's/^/  /' "$DATA_DIR/.validate.err" >&2 || true
@@ -364,27 +495,42 @@ validate() {
     rm -f "$DATA_DIR/.validate.err"
 }
 
-# ----------------------------------------------------------------------------- main
+show_qr() {
+    # Lowest error correction + half-height blocks keep the long
+    # post-quantum link from flooding the terminal.
+    qrencode -t ANSIUTF8small -l L -m 1 "$1" 2>/dev/null ||
+        qrencode -t ANSIUTF8 -l L -m 1 "$1" 2>/dev/null || true
+    qrencode -o "$DATA_DIR/qr-$2.png" -s 3 -l L -m 1 "$1" 2>/dev/null &&
+        log "qr code    : $DATA_DIR/qr-$2.png"
+    printf '\n'
+}
+
 command -v "$XRAY_BIN" >/dev/null 2>&1 || die "xray binary not found in PATH ($XRAY_BIN)"
 mkdir -p "$DATA_DIR"
 
 load_or_gen_secrets
+select_encryption
 resolve_addr
 render_server
 render_client
-write_link_and_info
+write_links_and_info
 validate
 
-log "node        : $NODE_NAME ($SNI -> $ADDR:$PUBLIC_PORT)"
-log "node link   : $LINK_FILE"
+log "node        : $NODE_NAME ($SNI -> $ADDR:$PUBLIC_PORT/tcp, hy2 $ADDR:$HY2_PUBLIC_PORT/udp)"
+log "encryption  : $VLESS_ENC"
+log "node links  : $LINKS_FILE"
 log "client conf : $CLIENT_JSON   (socks 127.0.0.1:10808 / http 127.0.0.1:10809)"
 log "server conf : $SERVER_JSON   (managed automatically, no need to touch)"
-printf '\n%s\n\n' "$LINK"
+printf '\n%s\n' "$LINK"
+if [ -n "$HY2_LINK" ]; then
+    printf '%s\n' "$HY2_LINK"
+else
+    log "hysteria2   : waiting for certificate (manage.sh cert), VLESS is ready"
+fi
+printf '\n'
 if command -v qrencode >/dev/null 2>&1; then
-    qrencode -t ANSIUTF8 -m 1 "$LINK" 2>/dev/null || true
-    qrencode -o "$DATA_DIR/qr-vless.png" -s 4 -m 1 "$LINK" 2>/dev/null \
-        && log "qr code    : $DATA_DIR/qr-vless.png"
-    printf '\n'
+    show_qr "$LINK" vless
+    [ -n "$HY2_LINK" ] && show_qr "$HY2_LINK" hy2
 fi
 
 if [ "$MODE" = "keygen" ]; then

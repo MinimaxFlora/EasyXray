@@ -1,15 +1,5 @@
-# ---------------------------------------------------------------------------
-#  Xray node image: XHTTP + VLESS Encryption (ML-KEM-768) + Vision + REALITY
-#
-#  The official image (ghcr.io/xtls/xray-core) is built on distroless and has
-#  no shell, so the config generator cannot run inside it. We copy the very
-#  same official binary + geo data into a tiny Alpine layer that does have
-#  a POSIX shell, wget and ca-certificates.
-#
-#  Default is `latest`, i.e. the newest Xray-core release; the CI always passes
-#  an explicit version (resolved from the upstream release) instead.
-#  Override the base with e.g.  XRAY_IMAGE=ghcr.io/xtls/xray-core:26.10.29
-# ---------------------------------------------------------------------------
+# The official image is distroless (no shell), so the config generator
+# cannot run in it; copy the same binary + geo data into Alpine instead.
 ARG XRAY_IMAGE=ghcr.io/xtls/xray-core:latest
 
 FROM ${XRAY_IMAGE} AS xray
@@ -29,7 +19,7 @@ RUN chmod 0755 /usr/local/bin/entrypoint.sh
 ENV XRAY_LOCATION_ASSET=/usr/local/share/xray
 
 VOLUME ["/data"]
-EXPOSE 443
+EXPOSE 443/tcp 443/udp
 STOPSIGNAL SIGTERM
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

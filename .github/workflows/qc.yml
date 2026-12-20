@@ -1,0 +1,67 @@
+name: QC
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qc:
+    name: Shell + YAML checks
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          curl -fsSL https://github.com/mvdan/sh/releases/download/v3.12.0/shfmt_v3.12.0_linux_amd64 -o /tmp/shfmt
+          chmod +x /tmp/shfmt
+      - name: bash -n + ShellCheck + shfmt
+        run: |
+          bash -n install.sh manage.sh tests/run.sh
+          sh -n docker/entrypoint.sh
+          shellcheck install.sh manage.sh docker/entrypoint.sh tests/run.sh
+          /tmp/shfmt -i 4 -d install.sh manage.sh docker tests
+      - name: YAML parse
+        run: |
+          python3 - <<'PY'
+          import glob, subprocess, sys
+          try:
+              import yaml
+          except ImportError:
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pyyaml"])
+              import yaml
+          for f in glob.glob(".github/**/*.yml", recursive=True) + ["docker-compose.yml", "docker-compose.build.yml"]:
+              yaml.safe_load(open(f))
+              print("ok", f)
+          PY
+      - name: Comments are English
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          bad = []
+          roots = ("install.sh", "manage.sh", "docker", "tests", ".github",
+                   "docker-compose.yml", "docker-compose.build.yml", ".env", "Dockerfile")
+          for root in roots:
+              path = pathlib.Path(root)
+              files = [path] if path.is_file() else [f for f in path.rglob("*") if f.is_file()]
+              for f in files:
+                  for n, line in enumerate(f.read_text(errors="ignore").splitlines(), 1):
+                      s = line.strip()
+                      comment = s if s.startswith("#") and not s.startswith("##") else ""
+                      if re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3]", comment):
+                          bad.append(f"{f}:{n}: {line.strip()}")
+          print("\n".join(bad) if bad else "ok - comments are English")
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Unit tests
+        run: bash tests/run.sh

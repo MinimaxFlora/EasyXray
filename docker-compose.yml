@@ -1,39 +1,27 @@
-# ===========================================================================
-#  Xray one-click node
-#  XHTTP + VLESS Encryption (ML-KEM-768) + XTLS Vision + REALITY
-#  secrets (uuid / x25519 / shortId / vlessenc) are generated on first start
-#
-#  Default: pull the published multi-arch image (amd64/arm64).
-#  Local build instead:
-#     docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
-#
-#  Optional subscription (HTTPS, acme.sh cert):
-#     sudo bash manage.sh cert && sudo bash manage.sh sub
-#  it starts the "sub" service below (nginx + your cert + generated files).
-# ===========================================================================
+# EasyXray: VLESS (XHTTP + Vision + REALITY, TCP) + Hysteria2 (UDP).
+# Local build instead of the published image:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   xray:
-    # `latest` tracks the newest Xray core; pin e.g. `:v26.10.29` to freeze it
     image: ${IMAGE:-dockorae/xray-core:latest}
     container_name: xray
     restart: unless-stopped
     stop_grace_period: 10s
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      # xray always listens on 443 inside the container
       LISTEN_PORT: "443"
-      # port the client connects to (host mapping + share link)
       PUBLIC_PORT: ${PORT:-443}
-      # camouflage site: REALITY target AND serverName, must speak TLS1.3 + h2
+      HY2_LISTEN_PORT: "443"
+      HY2_PUBLIC_PORT: ${HY2_PORT:-443}
       SNI: ${SNI:-www.lovelive-anime.jp}
-      # public IP / domain of this VPS, empty = auto detect
       SERVER_ADDR: ${SERVER_ADDR:-}
-      # node name shown in the client (ASCII only)
-      NODE_NAME: ${NODE_NAME:-XHTTP-Reality-PQ}
-      # 1 = rotate every key on this start (remember to set it back to 0)
+      CERT_HOST: ${CERT_HOST:-}
+      NODE_NAME: ${NODE_NAME:-EasyXray}
+      VLESS_ENC: ${VLESS_ENC:-mlkem768-native}
       REGEN: ${REGEN:-0}
     ports:
       - "${PORT:-443}:443/tcp"
+      - "${HY2_PORT:-443}:443/udp"
     volumes:
       - ./data:/data
     ulimits:
@@ -46,17 +34,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-    # ---------------------------------------------------------------------
-    # Optional, slightly faster on a Linux VPS (skips docker NAT):
-    # comment out `ports:` above and uncomment the two lines below.
-    # network_mode: host
-    # ---------------------------------------------------------------------
-
-  # ---------------------------------------------------------------------
-  # HTTPS subscription (optional, started by: sudo bash manage.sh sub)
-  #   https://<host>:8443/<token>/base64.txt    v2rayN / 通用 base64 订阅
-  #   https://<host>:8443/<token>/mihomo.yaml   mihomo / Clash 订阅
-  # ---------------------------------------------------------------------
+  # HTTPS subscription, started by manage.sh once a certificate exists.
   sub:
     image: nginx:alpine
     container_name: xray-sub

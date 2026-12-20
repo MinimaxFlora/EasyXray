@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a deployment failure or incorrect node behavior
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do **not** paste secrets
+        (keys.env, node links, subscription URLs, private keys) into this form.
+  - type: input
+    id: version
+    attributes:
+      label: Image / Xray core version
+      description: e.g. dockorae/xray-core:latest, core v26.11.9 (docker compose images)
+      placeholder: "latest / v26.11.9"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where does it fail?
+      options:
+        - Install script / Docker setup
+        - Certificate issue (IP / domain)
+        - VLESS node connection
+        - Hysteria2 node connection
+        - Subscription (base64 / mihomo)
+        - CI image build
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: Redacted log excerpt (sudo bash manage.sh log), plus OS and CPU arch
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
