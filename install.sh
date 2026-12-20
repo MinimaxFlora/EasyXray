@@ -22,10 +22,17 @@ die() {
 REPO="MinimaxFlora/EasyXray"
 SELF_URL="https://raw.githubusercontent.com/${REPO}/${EASYXRAY_BRANCH:-${XRAY_BRANCH:-main}}/install.sh"
 BRANCH="${EASYXRAY_BRANCH:-${XRAY_BRANCH:-main}}"
-TARGET="${EASYXRAY_HOME:-${XRAY_HOME:-/root/EasyXray}}"
-# Reuse a pre-rename install so its keys and data survive the rename.
-if [ -z "${EASYXRAY_HOME:-}${XRAY_HOME:-}" ] && [ ! -d "$TARGET" ] && [ -d /root/Xray-Docker ]; then
-    TARGET=/root/Xray-Docker
+TARGET="${EASYXRAY_HOME:-${XRAY_HOME:-/opt/docker/EasyXray}}"
+# Migrate older install locations so keys and data survive the move.
+if [ -z "${EASYXRAY_HOME:-}${XRAY_HOME:-}" ] && [ ! -d "$TARGET" ]; then
+    for old in /root/EasyXray /root/Xray-Docker; do
+        if [ -d "$old" ]; then
+            mkdir -p "$(dirname "$TARGET")"
+            mv "$old" "$TARGET"
+            info "已迁移旧安装目录：$old -> $TARGET"
+            break
+        fi
+    done
 fi
 # Prompts read from /dev/tty, so curl | sudo bash stays interactive
 # (port and encryption choices); --auto forces full defaults.
@@ -105,14 +112,14 @@ info "下载配置到 $TARGET"
 mkdir -p "$TARGET"
 
 for f in docker-compose.yml manage.sh; do
-    curl -fL --retry 3 --connect-timeout 15 "${BASE_URL}/${f}" -o "$TARGET/${f}" ||
+    curl -fsSL --retry 3 --connect-timeout 15 "${BASE_URL}/${f}" -o "$TARGET/${f}" ||
         die "下载 ${f} 失败"
 done
 
 if [ -f "$TARGET/.env" ]; then
     info "保留已有的 .env：$TARGET/.env"
 else
-    curl -fL --retry 3 --connect-timeout 15 "${BASE_URL}/.env" -o "$TARGET/.env" ||
+    curl -fsSL --retry 3 --connect-timeout 15 "${BASE_URL}/.env" -o "$TARGET/.env" ||
         die "下载 .env 失败"
     chmod 600 "$TARGET/.env"
 fi

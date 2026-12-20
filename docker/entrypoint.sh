@@ -10,7 +10,7 @@ LISTEN_PORT="${LISTEN_PORT:-443}"
 PUBLIC_PORT="${PUBLIC_PORT:-443}"
 HY2_LISTEN_PORT="${HY2_LISTEN_PORT:-443}"
 HY2_PUBLIC_PORT="${HY2_PUBLIC_PORT:-443}"
-# Port-hopping range; clients hop inside it, iptables redirects to Hy2.
+# Port-hopping range; clients hop inside it, host iptables redirects.
 HY2_HOP_RANGE="${HY2_HOP_RANGE:-2800-3500}"
 SNI="${SNI:-www.lovelive-anime.jp}"
 SERVER_ADDR="${SERVER_ADDR:-}"
@@ -549,20 +549,6 @@ fi
 if [ "$REGEN" = "1" ]; then
     log "WARN: REGEN=1 is still set in .env, every restart will rotate all keys."
     log "WARN: set REGEN=0 now, or run: docker compose run --rm xray keygen --force"
-fi
-
-# Redirect the hopping range to the Hy2 inbound. Needs NET_ADMIN;
-# without it Hy2 still works on its main port, hopping just stays off.
-if [ -n "$HY2_HOP_RANGE" ] && command -v iptables >/dev/null 2>&1; then
-    _hop=$(printf '%s' "$HY2_HOP_RANGE" | tr '-' ':')
-    if iptables -t nat -C PREROUTING -p udp --dport "$_hop" \
-        -j REDIRECT --to-ports "$HY2_LISTEN_PORT" 2>/dev/null ||
-        iptables -t nat -A PREROUTING -p udp --dport "$_hop" \
-            -j REDIRECT --to-ports "$HY2_LISTEN_PORT" 2>/dev/null; then
-        log "hysteria2 port hopping: $HY2_HOP_RANGE/udp -> $HY2_LISTEN_PORT/udp"
-    else
-        log "WARN: iptables redirect failed, port hopping off (main port still works)"
-    fi
 fi
 
 log "starting xray ..."

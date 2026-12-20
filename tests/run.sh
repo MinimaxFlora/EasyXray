@@ -126,5 +126,8 @@ check "port series defined" grep -q 'PORT_SERIES="443,8443,9443,7443,10443,4443,
 check "override writer exists" grep -q 'WRITE_PORT_OVERRIDE' manage.sh
 check "cleanup workflow exists" test -f .github/workflows/cleanup.yml
 
+check "host hop rule, no range publish" bash -c "grep -q SETUP_HOP_RULE manage.sh && ! grep -q 'HY2_HOP_RANGE.*udp' docker-compose.yml"
+check "default install dir" grep -q '/opt/docker/EasyXray' install.sh
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

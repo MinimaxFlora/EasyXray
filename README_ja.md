@@ -54,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 インストール後はメニュー（または `easyxray` ショートカット）で管理できます：
 
 ```bash
-cd /root/EasyXray && sudo bash manage.sh
+cd /opt/docker/EasyXray && sudo bash manage.sh
 ```
 
 ```text
@@ -182,7 +182,7 @@ ML-KEM-768 のリンクは約 1.6 KB です。サブスクリプション URL �
 <details>
 <summary><b>Xray-Docker からのアップグレード</b></summary>
 
-インストーラーを再実行すると `/root/Xray-Docker` とその `data/keys.env` が再利用されます。不足しているフィールド（X25519 ペア、Hy2 パスワード）はその場で補完されるため、既存クライアントはそのまま使えます。デフォルトの ML-KEM-768 native モードでは VLESS リンクは変わりません。
+インストーラーを再実行すると `/opt/docker/EasyXray` とその `data/keys.env` が再利用されます。不足しているフィールド（X25519 ペア、Hy2 パスワード）はその場で補完されるため、既存クライアントはそのまま使えます。デフォルトの ML-KEM-768 native モードでは VLESS リンクは変わりません。
 
 </details>
 

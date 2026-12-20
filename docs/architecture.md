@@ -4,7 +4,7 @@
 
 | Piece | Runs where | Responsibility |
 | --- | --- | --- |
-| `install.sh` | VPS host, once | Install Docker if missing, download `docker-compose.yml` + `manage.sh` + `.env` to `/root/EasyXray` (reusing a pre-rename `/root/Xray-Docker`), then call `manage.sh install` |
+| `install.sh` | VPS host, once | Install Docker if missing, download `docker-compose.yml` + `manage.sh` + `.env` to `/opt/docker/EasyXray` (reusing a pre-rename `/opt/docker/EasyXray`), then call `manage.sh install` |
 | `manage.sh` | VPS host | Prompts, compose lifecycle, acme.sh certificates, subscription generation, link/QR presentation |
 | `docker/entrypoint.sh` | Inside the `xray` container | Secret generation/persistence, rendering `server.json` / `client.json` / links, `xray run -test`, exec xray |
 | `xray` container | Docker | VLESS inbound (TCP) + Hysteria2 inbound (UDP, once a certificate exists) |

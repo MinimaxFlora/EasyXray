@@ -54,7 +54,7 @@ Requirements: a Linux VPS; open **443/tcp**, **443/udp + 2800-3500/udp** (Hyster
 After install, manage everything from the menu (or `easyxray` shortcut):
 
 ```bash
-cd /root/EasyXray && sudo bash manage.sh
+cd /opt/docker/EasyXray && sudo bash manage.sh
 ```
 
 ```text
@@ -182,7 +182,7 @@ ML-KEM-768 links are ~1.6 KB. Use the subscription URL or copy the link text, sw
 <details>
 <summary><b>Upgrading from Xray-Docker</b></summary>
 
-Re-running the installer reuses `/root/Xray-Docker` and its `data/keys.env`; missing fields (X25519 pair, Hy2 password) are filled in place, so existing clients keep working. The VLESS link stays identical in the default ML-KEM-768 native mode.
+Re-running the installer reuses `/opt/docker/EasyXray` and its `data/keys.env`; missing fields (X25519 pair, Hy2 password) are filled in place, so existing clients keep working. The VLESS link stays identical in the default ML-KEM-768 native mode.
 
 </details>
 
