@@ -160,6 +160,7 @@ load_or_gen_secrets() {
     if [ -f "$KEYS_FILE" ]; then
         log "REGEN/--force requested, rotating all keys (old clients will stop working)"
         mv -f "$KEYS_FILE" "$KEYS_FILE.bak.$(date +%Y%m%d%H%M%S)" 2>/dev/null || rm -f "$KEYS_FILE"
+        chmod 600 "$KEYS_FILE".bak.* 2>/dev/null || true
     fi
     gen_secrets
 }
@@ -249,7 +250,8 @@ render_server() {
       }
     }"
     fi
-    cat >"$SERVER_JSON" <<EOF
+    # Contains the REALITY private key and Hy2 auth: keep it 0600.
+    (umask 077 && cat >"$SERVER_JSON") <<EOF
 {
   "log": {
     "loglevel": "warning"
@@ -503,16 +505,6 @@ validate() {
     rm -f "$DATA_DIR/.validate.err"
 }
 
-show_qr() {
-    # Lowest error correction + half-height blocks keep the long
-    # post-quantum link from flooding the terminal.
-    qrencode -t ANSIUTF8small -l L -m 1 "$1" 2>/dev/null ||
-        qrencode -t ANSIUTF8 -l L -m 1 "$1" 2>/dev/null || true
-    qrencode -o "$DATA_DIR/qr-$2.png" -s 3 -l L -m 1 "$1" 2>/dev/null &&
-        log "qr code    : $DATA_DIR/qr-$2.png"
-    printf '\n'
-}
-
 command -v "$XRAY_BIN" >/dev/null 2>&1 || die "xray binary not found in PATH ($XRAY_BIN)"
 mkdir -p "$DATA_DIR"
 
@@ -536,10 +528,6 @@ else
     log "hysteria2   : waiting for certificate (manage.sh cert), VLESS is ready"
 fi
 printf '\n'
-if command -v qrencode >/dev/null 2>&1; then
-    show_qr "$LINK" vless
-    [ -n "$HY2_LINK" ] && show_qr "$HY2_LINK" hy2
-fi
 
 if [ "$MODE" = "keygen" ]; then
     log "keygen finished, server not started"

@@ -32,7 +32,7 @@ INFO_FILE="$DATA_DIR/connection-info.txt"
 DEFAULT_IMAGE="dockorae/xray-core:latest"
 DEFAULT_PORT="443"
 DEFAULT_HY2_PORT="443"
-# 443-series fallback / port-hopping order for both nodes.
+# 443-series fallback order for the main VLESS/Hy2 ports.
 PORT_SERIES="443,8443,9443,7443,10443,4443,5443,6443"
 DEFAULT_SNI="www.lovelive-anime.jp"
 DEFAULT_NODE_NAME="EasyXray"
@@ -82,7 +82,7 @@ ask_value() {
 ask_yes() {
     local prompt="$1" answer=""
     if [ "$NONINTERACTIVE" = "1" ] || [ ! -t 0 ]; then
-        return 0
+        return 1
     fi
     printf '%s [y/N]: ' "$prompt" >&2
     if ! IFS= read -r -t "$ASK_TIMEOUT" answer; then
@@ -202,15 +202,14 @@ env_get() {
 }
 
 env_set() {
-    local key="$1" value="$2"
-    if [ ! -f "$ENV_FILE" ]; then
-        return 1
-    fi
-    if grep -qE "^${key}=" "$ENV_FILE" 2>/dev/null; then
-        sed -i.bak "s|^${key}=.*|${key}=${value}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
-    else
-        printf '%s=%s\n' "$key" "$value" >>"$ENV_FILE"
-    fi
+    local key="$1" value="$2" tmp
+    [ -f "$ENV_FILE" ] || return 1
+    tmp=$(mktemp "${ENV_FILE}.tmp.XXXXXX") || return 1
+    grep -vE "^${key}=" "$ENV_FILE" >"$tmp" || true
+    printf '%s=%s
+' "$key" "$value" >>"$tmp"
+    chmod 600 "$tmp"
+    mv -f "$tmp" "$ENV_FILE"
 }
 
 WRITE_DEFAULT_ENV() {
@@ -240,14 +239,15 @@ EOF
 WAIT_FOR_LINK() {
     echo -e "${BLUE_COLOR}等待容器生成节点信息...${RES}"
     for _ in $(seq 1 30); do
-        if [ -s "$LINK_FILE" ]; then
+        if [ -s "$LINK_FILE" ] &&
+            [ -n "$(docker ps -q --filter 'name=^xray$' 2>/dev/null)" ]; then
             return 0
         fi
         sleep 2
         printf "."
     done
     echo
-    echo -e "${YELLOW_COLOR}60 秒内没等到 $LINK_FILE，请用「查看日志」排查${RES}"
+    echo -e "${YELLOW_COLOR}60 秒内没等到节点信息，容器日志：docker logs xray${RES}"
     return 1
 }
 
@@ -298,15 +298,15 @@ port_in_use() { # $1 = tcp|udp, $2 = port
 }
 
 # Echoes the first free port from the 443 series (starting at $2).
-first_free_port() { # $1 = tcp|udp, $2 = preferred
-    local proto="$1" preferred="$2" candidate
-    if ! port_in_use "$proto" "$preferred"; then
+first_free_port() { # $1 = tcp|udp, $2 = preferred, $3 = port to skip
+    local proto="$1" preferred="$2" skip="${3:-}" candidate
+    if [ "$preferred" != "$skip" ] && ! port_in_use "$proto" "$preferred"; then
         echo "$preferred"
         return 0
     fi
     local IFS=','
     for candidate in $PORT_SERIES; do
-        if ! port_in_use "$proto" "$candidate"; then
+        if [ "$candidate" != "$skip" ] && ! port_in_use "$proto" "$candidate"; then
             echo "$candidate"
             return 0
         fi
@@ -330,9 +330,21 @@ WRITE_PORT_OVERRIDE() { # $1 = vless tcp, $2 = hy2 udp
 # One host NAT rule redirects the whole hopping range to the Hy2 port.
 # Publishing 701 UDP ports through Docker instead made container start
 # take ~40s (one userland proxy per port).
+valid_hop_range() {
+    case "$1" in
+    '' | *[!0-9-]* | -* | *- | *-*-*) return 1 ;;
+    esac
+    local lo="${1%%-*}" hi="${1##*-}"
+    valid_port "$lo" && valid_port "$hi" && [ "$lo" -lt "$hi" ]
+}
+
 SETUP_HOP_RULE() { # $1 = hy2 udp port, $2 = hop range
     local hy2_port="$1" range="$2" hop
     [ -n "$range" ] || return 0
+    if ! valid_hop_range "$range"; then
+        echo -e "${YELLOW_COLOR}HY2_HOP_RANGE 格式不对（应如 2800-3500）：$range，跳跃未启用${RES}"
+        return 0
+    fi
     hop=$(printf '%s' "$range" | tr '-' ':')
 
     # Prefer nftables (native on modern distros), iptables as fallback.
@@ -340,6 +352,14 @@ SETUP_HOP_RULE() { # $1 = hy2 udp port, $2 = hop range
     if command -v nft >/dev/null 2>&1; then
         nft add table ip nat 2>/dev/null || true
         nft 'add chain ip nat prerouting { type nat hook prerouting priority dstnat; }' 2>/dev/null || true
+        # Drop stale same-range rules (old main port would win first match).
+        local handle
+        for handle in $(nft -a list chain ip nat prerouting 2>/dev/null |
+            grep "udp dport $range redirect" |
+            grep -v "redirect to :$hy2_port" |
+            sed -n 's/.*handle \([0-9]*\).*/\1/p'); do
+            nft delete rule ip nat prerouting handle "$handle" 2>/dev/null || true
+        done
         if ! nft list chain ip nat prerouting 2>/dev/null |
             grep -q "udp dport $range redirect to :$hy2_port"; then
             nft add rule ip nat prerouting udp dport "$range" \
@@ -384,11 +404,11 @@ REMOVE_HOP_RULE() {
     range=$(env_get HY2_HOP_RANGE "2800-3500")
     hop=$(printf '%s' "$range" | tr '-' ':')
     if command -v nft >/dev/null 2>&1; then
-        handle=$(nft -a list chain ip nat prerouting 2>/dev/null |
+        for handle in $(nft -a list chain ip nat prerouting 2>/dev/null |
             grep "udp dport $range redirect" |
-            sed -n 's/.*handle \([0-9]*\).*/\1/p' | head -n1)
-        [ -n "$handle" ] &&
+            sed -n 's/.*handle \([0-9]*\).*/\1/p'); do
             nft delete rule ip nat prerouting handle "$handle" 2>/dev/null || true
+        done
     fi
     if command -v iptables >/dev/null 2>&1; then
         while iptables -t nat -S PREROUTING 2>/dev/null |
@@ -468,6 +488,7 @@ SHOW_QR() {
             qrencode -t ANSIUTF8 -l L -m 1 "$text" 2>/dev/null
         echo
         if qrencode -o "$DATA_DIR/qr-$name.png" -s 3 -l L -m 1 "$text" 2>/dev/null; then
+            chmod 600 "$DATA_DIR/qr-$name.png"
             echo -e "${GREEN_COLOR}二维码图片：$DATA_DIR/qr-$name.png${RES}"
         fi
     else
@@ -480,7 +501,8 @@ SHOW_QR() {
 # `compose up -d` on a running container never picks up a new
 # certificate or rotated keys; force recreation instead.
 RECREATE_XRAY() {
-    compose up -d --force-recreate xray >/dev/null 2>&1 || return 1
+    rm -f "$LINK_FILE" "$HY2_LINK_FILE"
+    compose up -d --force-recreate xray || return 1
     WAIT_FOR_LINK >/dev/null 2>&1 || true
     if [ -s "$CERT_DIR/fullchain.pem" ]; then
         for _ in $(seq 1 15); do
@@ -516,11 +538,11 @@ INSTALL() {
     fi
 
     # Occupied 443 falls forward through the 443 series; Hy2 hops
-    # inside HY2_HOP_RANGE. Skipped check below. Skipped while our own container
-    # holds the ports (reinstall/upgrade keeps its mappings).
+    # inside HY2_HOP_RANGE. Skipped while our own container holds the
+    # ports (reinstall/upgrade keeps its mappings).
     if [ -z "$(docker ps -q --filter 'name=^xray$' 2>/dev/null)" ]; then
         local resolved
-        resolved=$(first_free_port tcp "$port") || {
+        resolved=$(first_free_port tcp "$port" "$(env_get SUB_PORT "8443")") || {
             echo -e "${RED_COLOR}443 系 TCP 端口全被占用（$PORT_SERIES），无法部署 VLESS${RES}"
             return 1
         }
@@ -577,12 +599,24 @@ INSTALL() {
     fi
     # Hysteria2 and the HTTPS subscription both need a certificate; issue an
     # IP certificate automatically so one command yields both nodes + subs.
+    rm -f "$SUB_DIR/urls.txt"
     AUTO_CERT_AND_SUB
     SUCCESS
 }
 
+cert_valid() {
+    [ -s "$CERT_DIR/fullchain.pem" ] && [ -s "$CERT_DIR/privkey.pem" ] || return 1
+    command -v openssl >/dev/null 2>&1 || return 0
+    openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 86400 \
+        >/dev/null 2>&1 || return 1
+    local cert_pub key_pub
+    cert_pub=$(openssl x509 -in "$CERT_DIR/fullchain.pem" -pubkey -noout 2>/dev/null)
+    key_pub=$(openssl pkey -in "$CERT_DIR/privkey.pem" -pubout 2>/dev/null)
+    [ -n "$cert_pub" ] && [ "$cert_pub" = "$key_pub" ]
+}
+
 AUTO_CERT_AND_SUB() {
-    if [ -s "$CERT_DIR/fullchain.pem" ]; then
+    if cert_valid; then
         RECREATE_XRAY
         SUB
         return $?
@@ -765,7 +799,7 @@ EDIT_ENV() {
         editor="vi"
     fi
     "$editor" "$ENV_FILE"
-    echo -e "${GREEN_COLOR}改完执行「重启」或 docker compose up -d 生效${RES}"
+    echo -e "${GREEN_COLOR}改完重新运行安装（自动顺延/跳跃/订阅）或 docker compose up -d --force-recreate 生效${RES}"
 }
 
 INSTALL_CLI() {
@@ -854,7 +888,7 @@ SUCCESS() {
     fi
 
     echo -e "\n${GREEN_COLOR}以后随时查看：easyxray links（双链接 + 订阅）/ easyxray enc（切换六种加密）${RES}"
-    echo -e "${YELLOW_COLOR}提示：防火墙放行 $port/tcp、$hy2_port/udp、$(env_get SUB_PORT "8443")/tcp${RES}"
+    echo -e "${YELLOW_COLOR}提示：防火墙放行 $port/tcp、$hy2_port/udp、$(env_get HY2_HOP_RANGE "2800-3500")/udp、$(env_get SUB_PORT "8443")/tcp${RES}"
     echo
 }
 
@@ -890,15 +924,22 @@ get_public_ip() {
         printf '%s' "$ip"
         return 0
     fi
-    ip=$(curl -s4 --connect-timeout 5 ip.sb 2>/dev/null | tr -d '[:space:]')
-    [ -z "$ip" ] && ip=$(curl -s4 --connect-timeout 5 ifconfig.me 2>/dev/null | tr -d '[:space:]')
-    [ -z "$ip" ] && ip=$(curl -s4 --connect-timeout 5 api.ipify.org 2>/dev/null | tr -d '[:space:]')
-    [ -z "$ip" ] && ip="YOUR_SERVER_IP"
-    printf '%s' "$ip"
+    local url
+    for url in https://api.ipify.org https://ifconfig.me/ip https://ipinfo.io/ip; do
+        ip=$(curl -s4 --connect-timeout 5 "$url" 2>/dev/null | tr -d '[:space:]')
+        case "$ip" in
+        *[!0-9.]* | .* | *. | *..*) continue ;;
+        *.*.*.*)
+            printf '%s' "$ip"
+            return 0
+            ;;
+        esac
+    done
+    printf 'YOUR_SERVER_IP'
 }
 
 ISSUE_CERT() {
-    local mode="$1" host="$2" email="$3"
+    local mode="$1" host="$2" email="$3" prompt_email="${4:-0}"
 
     if [ -z "$host" ] || [ "$host" = "YOUR_SERVER_IP" ]; then
         echo -e "${RED_COLOR}地址无效：$host${RES}"
@@ -908,7 +949,7 @@ ISSUE_CERT() {
     ensure_acme || return 1
 
     # Reserved domains are rejected by Let's Encrypt (invalidContact).
-    if [ -z "$email" ] && [ "$NONINTERACTIVE" != "1" ]; then
+    if [ -z "$email" ] && [ "$prompt_email" = "1" ]; then
         echo -e "${YELLOW_COLOR}Let's Encrypt 需要联系邮箱（可留空；被拒过就换个真实的）${RES}"
         email=$(ask_value "邮箱" "$(env_get ACME_EMAIL "")")
     fi
@@ -1000,14 +1041,7 @@ ISSUE_CERT() {
     echo -e "  证书：$CERT_DIR/fullchain.pem"
     echo -e "  私钥：$CERT_DIR/privkey.pem"
 
-    # CERT_HOST changed, so recreate xray to re-render links and enable Hy2.
-    set_compose_cmd
-    if [ -n "$COMPOSE_CMD" ]; then
-        compose up -d --force-recreate xray >/dev/null 2>&1 || true
-        if [ -f "$SUB_DIR/nginx.conf" ]; then
-            compose --profile sub up -d sub >/dev/null 2>&1 || true
-        fi
-    fi
+    # Callers recreate xray so links re-render and Hy2 appears.
     return 0
 }
 
@@ -1033,7 +1067,7 @@ CERT() {
     esac
 
     email=$(env_get ACME_EMAIL "")
-    ISSUE_CERT "$mode" "$host" "$email" || return 1
+    ISSUE_CERT "$mode" "$host" "$email" 1 || return 1
 
     echo -e "${YELLOW_COLOR}下一步：sudo bash manage.sh sub 生成订阅${RES}"
 }
@@ -1223,8 +1257,8 @@ SUB() {
         echo -e "${RED_COLOR}还没有节点，请先 sudo bash manage.sh install${RES}"
         return 1
     fi
-    if [ ! -s "$CERT_DIR/fullchain.pem" ]; then
-        echo -e "${BLUE_COLOR}还没有证书，先自动申请 IP 证书...${RES}"
+    if ! cert_valid; then
+        echo -e "${BLUE_COLOR}证书不存在或已过期，先自动申请 IP 证书...${RES}"
         ISSUE_CERT 2 "$(get_public_ip)" "$(env_get ACME_EMAIL "")" || return 1
         WAIT_FOR_LINK >/dev/null 2>&1 || true
     fi
@@ -1239,7 +1273,7 @@ SUB() {
         return 1
     fi
 
-    local addr port hy2_port sni sub_port name host token www link hy2_link
+    local addr port hy2_port hy2_hop sni sub_port name host token www link hy2_link
     addr=$(info_get address)
     [ -z "$addr" ] && addr=$(get_public_ip)
     port=$(env_get PORT "$DEFAULT_PORT")
@@ -1257,6 +1291,7 @@ SUB() {
     fi
 
     mkdir -p "$SUB_DIR/www"
+    chmod 700 "$SUB_DIR" "$SUB_DIR/www" 2>/dev/null || true
     local token_file="$SUB_DIR/token"
     if [ -s "$token_file" ]; then
         token=$(cat "$token_file")
@@ -1282,7 +1317,7 @@ SUB() {
 
     MIHOMO_YAML "$addr" "$port" "$(info_get uuid)" "$sni" "$(info_get publicKey)" \
         "$(info_get shortId)" "$(info_get path)" "$(info_get vless_enc)" "$name" \
-        "$hy2_port" "$(info_get hy2_auth)" "$(info_get hy2_sni)" "$(env_get HY2_HOP_RANGE "2800-3500")" >"$www/mihomo.yaml"
+        "$hy2_port" "$(info_get hy2_auth)" "$(info_get hy2_sni)" "$hy2_hop" >"$www/mihomo.yaml"
 
     cat >"$SUB_DIR/nginx.conf" <<EOF
 server {
@@ -1311,7 +1346,7 @@ EOF
         echo "  v2rayN / 小火箭 / base64：https://${host}:${sub_port}/${token}/base64.txt"
         echo "  mihomo / Clash：          https://${host}:${sub_port}/${token}/mihomo.yaml"
     } >"$SUB_DIR/urls.txt"
-    chmod 600 "$SUB_DIR/urls.txt"
+    chmod 600 "$SUB_DIR/urls.txt" "$www/base64.txt" "$www/mihomo.yaml"
 
     CHECK_ENV
     echo -e "${BLUE_COLOR}启动订阅容器 ...${RES}"
@@ -1331,6 +1366,7 @@ EOF
 }
 
 SHOW_MENU() {
+    require_tty || return 1
     while true; do
         echo -e "\n欢迎使用 EasyXray 管理脚本\n"
         echo -e "${GREEN_COLOR}基础功能：${RES}"
@@ -1363,7 +1399,10 @@ SHOW_MENU() {
         echo -e "${GREEN_COLOR}-------------------${RES}"
         echo -e "${GREEN_COLOR}0、退出脚本${RES}"
         echo
-        read -r -p "请输入选项 [0-17]: " choice
+        if ! read -r -p "请输入选项 [0-17]: " choice; then
+            echo
+            return 0
+        fi
 
         case "$choice" in
         1) INSTALL ;;

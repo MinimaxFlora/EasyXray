@@ -1,7 +1,7 @@
 name: build
 
 # Builds this node image, smoke-tests the config generator, then publishes to
-#   ghcr.io/<owner>/<repo>                     (built-in GITHUB_TOKEN, no secret)
+#   ghcr.io/<owner>/xray-core                     (built-in GITHUB_TOKEN, no secret)
 #   docker.io/<DOCKERHUB_USERNAME>/xray-core   (needs 2 repo secrets)
 #
 # The baked-in Xray core follows the newest upstream release, and the image
@@ -23,9 +23,9 @@ name: build
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
     inputs:
       xray_version:
@@ -44,7 +44,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   resolve:
@@ -152,7 +152,7 @@ jobs:
             grep -q "mlkem768x25519plus\.${mode}\.600s" smoke-data/server.json
             sudo grep -q "mlkem768x25519plus\.${mode}\.0rtt" smoke-data/client.json
             grep -q '"protocol": "hysteria"' smoke-data/server.json
-            sudo grep -q '^hysteria2://' smoke-data/hy2-link.txt
+            sudo grep -q '^hysteria2://.*mport=2800-3500' smoke-data/hy2-link.txt
             test "$(sudo cat smoke-data/links.txt | wc -l)" = "2"
             echo "ok $enc"
           done
@@ -324,7 +324,7 @@ jobs:
             echo "::warning::docker hub login failed, overview not updated"
             exit 0
           fi
-          jq -n --arg desc "Xray in Docker: XHTTP + VLESS-Encryption (ML-KEM-768) + Vision + REALITY, auto keys" \
+          jq -n --arg desc "EasyXray: VLESS XHTTP+Vision+REALITY (TCP) + Hysteria2 (UDP), six encryption modes, auto IP cert + subscriptions" \
                 --rawfile readme README.md \
             '{description:$desc, full_description:$readme}' > /tmp/dh_patch.json
           curl -sf -o /dev/null -w 'overview updated, http=%{http_code}\n' \

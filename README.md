@@ -123,6 +123,7 @@ Everything lives in `.env`; edit and run `docker compose up -d`. Configs and lin
 | `SNI` | `www.lovelive-anime.jp` | Camouflage site = REALITY target = serverName |
 | `SERVER_ADDR` | empty | Public IP/domain for links; empty = auto-detect |
 | `NODE_NAME` | `EasyXray` | Node name in clients (ASCII); Hy2 gets `-Hy2` |
+| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
 | `SUB_PORT` | `8443` | HTTPS subscription port |
 | `IMAGE` | `dockorae/xray-core:latest` | Image; `latest` follows the newest Xray core |
 
@@ -189,7 +190,7 @@ Re-running the installer reuses `/opt/docker/EasyXray` and its `data/keys.env`; 
 <details>
 <summary><b>Changing ports</b></summary>
 
-Set `PORT` / `HY2_PORT` in `.env` and `docker compose up -d --force-recreate`. Links and subscriptions follow automatically; remember the security group.
+Set `PORT` / `HY2_PORT` in `.env`, then re-run the installer (or `sudo bash manage.sh install`): it rewrites the host port mappings, hop rule and subscriptions. Plain `docker compose up -d` does not update host mappings.
 
 </details>
 

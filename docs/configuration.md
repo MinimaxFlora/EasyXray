@@ -1,8 +1,9 @@
 # Configuration
 
 All user settings live in `.env` next to `docker-compose.yml`.
-After editing, run `docker compose up -d` (or `sudo bash manage.sh restart`);
-configs and links are re-rendered, keys do not change.
+After editing ports, re-run the installer (or `sudo bash manage.sh install`)
+so host mappings, the hop rule and subscriptions are rewritten; other edits
+take effect with `docker compose up -d --force-recreate`. Keys do not change.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -12,7 +13,9 @@ configs and links are re-rendered, keys do not change.
 | `SNI` | `www.lovelive-anime.jp` | Camouflage site = REALITY target = serverName |
 | `SERVER_ADDR` | empty | Public IP/domain for links; empty = auto-detect |
 | `NODE_NAME` | `EasyXray` | Node name in clients (ASCII, no `#`); Hy2 gets `-Hy2` |
+| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP), empty disables |
 | `SUB_PORT` | `8443` | HTTPS subscription port |
+| `XRAY_IMAGE` | `ghcr.io/xtls/xray-core:latest` | Upstream core image, local builds only |
 | `CERT_HOST` | empty | Certificate IP/domain; set by `manage.sh` on issuance |
 | `IMAGE` | `dockorae/xray-core:latest` | Image to pull; pin `:v<core>` to freeze |
 | `REGEN` | `0` | `1` rotates every key on next start (set back to `0`) |
@@ -49,7 +52,8 @@ Open in the cloud security group and host firewall:
 | Port | Protocol | Used by |
 | --- | --- | --- |
 | `PORT` (443) | TCP | VLESS |
-| `HY2_PORT` (443) | UDP | Hysteria2 |
+| `HY2_PORT` (443) | UDP | Hysteria2 main port |
+| `HY2_HOP_RANGE` (2800-3500) | UDP | Hysteria2 port hopping |
 | `SUB_PORT` (8443) | TCP | HTTPS subscription |
 | 80 | TCP | Certificate issuance/renewal (HTTP-01), must be free then |
 

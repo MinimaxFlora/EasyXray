@@ -123,6 +123,7 @@ mihomo / Clash：          https://<IP或域名>:8443/<token>/mihomo.yaml
 | `SNI` | `www.lovelive-anime.jp` | 伪装站点 = REALITY target = serverName |
 | `SERVER_ADDR` | 空 | 链接里的公网 IP/域名，空=自动探测 |
 | `NODE_NAME` | `EasyXray` | 客户端节点名（仅 ASCII），Hy2 自动加 `-Hy2` |
+| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
 | `SUB_PORT` | `8443` | HTTPS 订阅端口 |
 | `IMAGE` | `dockorae/xray-core:latest` | 镜像；`latest` 跟随最新内核 |
 

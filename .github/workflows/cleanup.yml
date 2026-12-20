@@ -13,7 +13,6 @@ on:
 
 permissions:
   actions: write
-  contents: read
 
 jobs:
   cleanup:
@@ -26,6 +25,12 @@ jobs:
           KEEP: ${{ inputs.keep || '10' }}
         run: |
           set -euo pipefail
+          case "$KEEP" in
+          '' | *[!0-9]*)
+            echo "keep must be a number, got: $KEEP" >&2
+            exit 1
+            ;;
+          esac
           for wf in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows" \
               --jq '.workflows[].id'); do
             gh api --paginate \

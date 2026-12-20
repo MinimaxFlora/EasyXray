@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-要件：Linux VPS。セキュリティグループで **443/tcp**、**443/udp**、**8443/tcp**（サブスクリプション）を開放し、証明書の取得 / 更新時には **80/tcp** に到達でき、空いている必要があります。Docker がなければ自動でインストールされます。
+要件：Linux VPS。セキュリティグループで **443/tcp**、**443/udp + 2800-3500/udp**（Hy2 ポートホッピング範囲。443 が使用中なら 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443 の順に自動で繰り下がります）、**8443/tcp**（サブスクリプション）を開放し、証明書の取得 / 更新時には **80/tcp** に到達でき、空いている必要があります。Docker がなければ自動でインストールされます。
 
 インストール後はメニュー（または `easyxray` ショートカット）で管理できます：
 
@@ -123,6 +123,7 @@ mihomo / Clash:                  https://<IP-or-domain>:8443/<token>/mihomo.yaml
 | `SNI` | `www.lovelive-anime.jp` | 偽装サイト = REALITY target = serverName |
 | `SERVER_ADDR` | 空 | リンク用の公開 IP / ドメイン。空 = 自動検出 |
 | `NODE_NAME` | `EasyXray` | クライアントでのノード名（ASCII）。Hy2 には `-Hy2` が付きます |
+| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
 | `SUB_PORT` | `8443` | HTTPS サブスクリプションのポート |
 | `IMAGE` | `dockorae/xray-core:latest` | イメージ。`latest` は最新の Xray コアに追従します |
 

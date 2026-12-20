@@ -129,5 +129,9 @@ check "cleanup workflow exists" test -f .github/workflows/cleanup.yml
 check "host hop rule, no range publish" bash -c "grep -q SETUP_HOP_RULE manage.sh && ! grep -q 'HY2_HOP_RANGE.*udp' docker-compose.yml"
 check "default install dir" grep -q '/opt/docker/EasyXray' install.sh
 
+check "server.json 0600" test "$(stat -c %a "$TMP/mlkem768-native/server.json")" = "600"
+check "hop range validation" bash -c "grep -q 'valid_hop_range' manage.sh"
+check "ask_yes noninteractive refuses" bash -c "sed -n '/^ask_yes/,/^}/p' manage.sh | grep -A2 NONINTERACTIVE | grep -q 'return 1'"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]
