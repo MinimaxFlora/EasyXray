@@ -13,15 +13,19 @@ services:
       PUBLIC_PORT: ${PORT:-443}
       HY2_LISTEN_PORT: "443"
       HY2_PUBLIC_PORT: ${HY2_PORT:-443}
+      HY2_HOP_RANGE: ${HY2_HOP_RANGE:-2800-3500}
       SNI: ${SNI:-www.lovelive-anime.jp}
       SERVER_ADDR: ${SERVER_ADDR:-}
       CERT_HOST: ${CERT_HOST:-}
       NODE_NAME: ${NODE_NAME:-EasyXray}
       VLESS_ENC: ${VLESS_ENC:-mlkem768-native}
       REGEN: ${REGEN:-0}
+    cap_add:
+      - NET_ADMIN
     ports:
       - "${PORT:-443}:443/tcp"
       - "${HY2_PORT:-443}:443/udp"
+      - "${HY2_HOP_RANGE:-2800-3500}:${HY2_HOP_RANGE:-2800-3500}/udp"
     volumes:
       - ./data:/data
     ulimits:

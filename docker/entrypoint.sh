@@ -10,6 +10,8 @@ LISTEN_PORT="${LISTEN_PORT:-443}"
 PUBLIC_PORT="${PUBLIC_PORT:-443}"
 HY2_LISTEN_PORT="${HY2_LISTEN_PORT:-443}"
 HY2_PUBLIC_PORT="${HY2_PUBLIC_PORT:-443}"
+# Port-hopping range; clients hop inside it, iptables redirects to Hy2.
+HY2_HOP_RANGE="${HY2_HOP_RANGE:-2800-3500}"
 SNI="${SNI:-www.lovelive-anime.jp}"
 SERVER_ADDR="${SERVER_ADDR:-}"
 CERT_HOST="${CERT_HOST:-}"
@@ -83,9 +85,10 @@ gen_vlessenc_pairs() {
         DEC_MLKEM768=$(printf '%s\n' "$_v" | parse_vlessenc "ML-KEM-768" decryption)
         ENC_MLKEM768=$(printf '%s\n' "$_v" | parse_vlessenc "ML-KEM-768" encryption)
     fi
-    [ -n "$DEC_X25519" ] && [ -n "$ENC_X25519" ] &&
-        [ -n "$DEC_MLKEM768" ] && [ -n "$ENC_MLKEM768" ] ||
+    if [ -z "$DEC_X25519" ] || [ -z "$ENC_X25519" ] ||
+        [ -z "$DEC_MLKEM768" ] || [ -z "$ENC_MLKEM768" ]; then
         die "'xray vlessenc' output incomplete (need core >= 25.10)"
+    fi
 }
 
 write_keys() {
@@ -116,7 +119,9 @@ gen_secrets() {
     _x=$("$XRAY_BIN" x25519) || die "'xray x25519' failed"
     PRIV=$(printf '%s\n' "$_x" | parse_x25519)
     PUB=$(printf '%s\n' "$_x" | parse_x25519_pub)
-    [ -n "$PRIV" ] && [ -n "$PUB" ] || die "cannot parse 'xray x25519' output (core too old?)"
+    if [ -z "$PRIV" ] || [ -z "$PUB" ]; then
+        die "cannot parse 'xray x25519' output (core too old?)"
+    fi
     DEC_X25519="" ENC_X25519="" DEC_MLKEM768="" ENC_MLKEM768=""
     gen_vlessenc_pairs
     write_keys
@@ -445,7 +450,9 @@ write_links_and_info() {
     HY2_SNI="${CERT_HOST:-$ADDR}"
     HY2_LINK=""
     if hy2_enabled; then
-        HY2_LINK="hysteria2://$HY2_AUTH@$_link_addr:$HY2_PUBLIC_PORT?sni=$HY2_SNI&insecure=0#${_name_enc}-Hy2"
+        _mport=""
+        [ -n "$HY2_HOP_RANGE" ] && _mport="&mport=$HY2_HOP_RANGE"
+        HY2_LINK="hysteria2://$HY2_AUTH@$_link_addr:$HY2_PUBLIC_PORT?sni=$HY2_SNI&insecure=0$_mport#${_name_enc}-Hy2"
         printf '%s\n' "$HY2_LINK" >"$HY2_LINK_FILE"
         printf '%s\n' "$HY2_LINK" >>"$LINKS_FILE"
     else
@@ -461,6 +468,7 @@ generated: $(date -u '+%Y-%m-%d %H:%M:%SZ')
 address    : $ADDR
 vless_port : $PUBLIC_PORT
 hy2_port   : $HY2_PUBLIC_PORT
+hy2_hop    : $HY2_HOP_RANGE
 encryption : $VLESS_ENC
 uuid       : $UUID
 sni        : $SNI
@@ -541,6 +549,20 @@ fi
 if [ "$REGEN" = "1" ]; then
     log "WARN: REGEN=1 is still set in .env, every restart will rotate all keys."
     log "WARN: set REGEN=0 now, or run: docker compose run --rm xray keygen --force"
+fi
+
+# Redirect the hopping range to the Hy2 inbound. Needs NET_ADMIN;
+# without it Hy2 still works on its main port, hopping just stays off.
+if [ -n "$HY2_HOP_RANGE" ] && command -v iptables >/dev/null 2>&1; then
+    _hop=$(printf '%s' "$HY2_HOP_RANGE" | tr '-' ':')
+    if iptables -t nat -C PREROUTING -p udp --dport "$_hop" \
+        -j REDIRECT --to-ports "$HY2_LISTEN_PORT" 2>/dev/null ||
+        iptables -t nat -A PREROUTING -p udp --dport "$_hop" \
+            -j REDIRECT --to-ports "$HY2_LISTEN_PORT" 2>/dev/null; then
+        log "hysteria2 port hopping: $HY2_HOP_RANGE/udp -> $HY2_LISTEN_PORT/udp"
+    else
+        log "WARN: iptables redirect failed, port hopping off (main port still works)"
+    fi
 fi
 
 log "starting xray ..."

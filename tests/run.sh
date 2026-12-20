@@ -53,7 +53,7 @@ chmod +x "$TMP/xray"
 
 run_entrypoint() { # $1 = data dir, $2 = VLESS_ENC
     DATA_DIR="$1" XRAY_BIN="$TMP/xray" SERVER_ADDR=127.0.0.1 \
-        CERT_HOST=127.0.0.1 VLESS_ENC="$2" \
+        CERT_HOST=127.0.0.1 VLESS_ENC="$2" HY2_HOP_RANGE=2800-3500 \
         sh docker/entrypoint.sh keygen >"$1/out.log" 2>&1
 }
 
@@ -120,6 +120,11 @@ check "install defaults interactive via tty" grep -q 'manage.sh" install </dev/t
 check "success shows hy2 and subs" bash -c "grep -q 'Hysteria2 链接' manage.sh && grep -q 'SUB_DIR/urls.txt' manage.sh"
 check "cert recreate forces rerender" grep -q 'up -d --force-recreate xray' manage.sh
 check "sub refuses missing hy2" grep -q '不生成残缺订阅' manage.sh
+
+check "hy2 link has mport hopping" grep -q 'mport=2800-3500' "$TMP/mlkem768-native/hy2-link.txt"
+check "port series defined" grep -q 'PORT_SERIES="443,8443,9443,7443,10443,4443,5443,6443"' manage.sh
+check "override writer exists" grep -q 'WRITE_PORT_OVERRIDE' manage.sh
+check "cleanup workflow exists" test -f .github/workflows/cleanup.yml
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

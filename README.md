@@ -49,7 +49,7 @@ Install asks exactly one question — which of the six VLESS Encryption modes (E
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-Requirements: a Linux VPS; open **443/tcp**, **443/udp**, **8443/tcp** (subscription) in the security group, and **80/tcp** reachable and free while the certificate is issued/renewed. Docker is installed automatically if missing.
+Requirements: a Linux VPS; open **443/tcp**, **443/udp + 2800-3500/udp** (Hysteria2 port-hopping range; if 443 is taken, VLESS/Hy2 fall forward through 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443), **8443/tcp** (subscription) in the security group, and **80/tcp** reachable and free while the certificate is issued/renewed. Docker is installed automatically if missing.
 
 After install, manage everything from the menu (or `easyxray` shortcut):
 

@@ -1,0 +1,41 @@
+name: Cleanup old workflow runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "Runs to keep per workflow"
+        required: false
+        default: "10"
+  schedule:
+    # Weekly, Sunday 03:17 UTC.
+    - cron: "17 3 * * 0"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Delete old workflow runs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete runs beyond the newest N per workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.keep || '10' }}
+        run: |
+          set -euo pipefail
+          for wf in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows" \
+              --jq '.workflows[].id'); do
+            gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}/runs?per_page=100" \
+              --jq '.workflow_runs[].id' |
+              tail -n "+$((KEEP + 1))" |
+              while read -r run_id; do
+                echo "deleting run ${run_id} (workflow ${wf})"
+                gh api -X DELETE \
+                  "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" || true
+              done
+          done
+          echo "cleanup done, kept newest ${KEEP} runs per workflow"

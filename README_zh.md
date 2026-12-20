@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-要求：Linux VPS；安全组放行 **443/tcp**、**443/udp**、**8443/tcp**（订阅），申请/续期证书时 **80/tcp** 可达且空闲。没有 Docker 会自动安装。
+要求：Linux VPS；安全组放行 **443/tcp**、**443/udp + 2800-3500/udp**（Hy2 端口跳跃范围；443 被占用时 VLESS/Hy2 按 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443 顺序自动顺延）、**8443/tcp**（订阅），申请/续期证书时 **80/tcp** 可达且空闲。没有 Docker 会自动安装。
 
 装完用菜单管理（或快捷命令 `easyxray`）：
 
