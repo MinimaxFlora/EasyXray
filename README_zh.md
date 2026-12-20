@@ -43,11 +43,10 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-全默认自动部署（VLESS 443/tcp、Hysteria2 443/udp、ML-KEM-768 native）。想自己选端口、加密模式、伪装站点、节点名：
+部署时只问一个问题：六种 VLESS Encryption 选哪种（回车默认 ML-KEM-768 native），选完自动部署 VLESS + Hysteria2、自动申请 IP 证书并生成 base64 + mihomo 订阅。连这一步也跳过、全默认：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh -o /tmp/easyxray-install.sh
-sudo bash /tmp/easyxray-install.sh --interactive
+curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
 要求：Linux VPS；安全组放行 **443/tcp**、**443/udp**、**8443/tcp**（订阅），申请/续期证书时 **80/tcp** 可达且空闲。没有 Docker 会自动安装。

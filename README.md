@@ -43,11 +43,10 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-Fully automatic with defaults (VLESS 443/tcp, Hysteria2 443/udp, ML-KEM-768 native). For interactive choices — ports, encryption mode, camouflage site, node name:
+Install asks exactly one question — which of the six VLESS Encryption modes (Enter = ML-KEM-768 native) — then deploys VLESS + Hysteria2, issues an IP certificate and generates base64 + mihomo subscriptions automatically. To skip even that and use all defaults:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh -o /tmp/easyxray-install.sh
-sudo bash /tmp/easyxray-install.sh --interactive
+curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
 Requirements: a Linux VPS; open **443/tcp**, **443/udp**, **8443/tcp** (subscription) in the security group, and **80/tcp** reachable and free while the certificate is issued/renewed. Docker is installed automatically if missing.
@@ -190,7 +189,7 @@ Re-running the installer reuses `/root/Xray-Docker` and its `data/keys.env`; mis
 <details>
 <summary><b>Changing ports</b></summary>
 
-Set `PORT` / `HY2_PORT` in `.env` (or answer the install prompts) and `docker compose up -d`. Links and subscriptions follow automatically; remember the security group.
+Set `PORT` / `HY2_PORT` in `.env` and `docker compose up -d --force-recreate`. Links and subscriptions follow automatically; remember the security group.
 
 </details>
 

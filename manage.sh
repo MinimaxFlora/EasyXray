@@ -384,12 +384,12 @@ INSTALL() {
     image=$(env_get IMAGE "$DEFAULT_IMAGE")
     vless_enc=$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")
 
+    # Fully automatic except one choice: the encryption mode. Ports,
+    # SNI and node name keep .env/default values; edit .env to change.
     echo -e "\n${PURPLE_COLOR}${BOLD}==== 部署 EasyXray 节点 ====${RES}"
-    port=$(ask_value "VLESS 端口（TCP）" "$port")
-    hy2_port=$(ask_value "Hysteria2 端口（UDP，可与 VLESS 相同）" "$hy2_port")
+    echo -e "VLESS $port/tcp · Hysteria2 $hy2_port/udp · SNI $sni · 节点名 $node_name"
     vless_enc=$(choose_encryption "$vless_enc")
-    sni=$(ask_value "伪装站点（REALITY target / serverName）" "$sni")
-    node_name=$(ask_value "节点名称" "$node_name")
+    echo -e "${GREEN_COLOR}已选加密：$(enc_label "$vless_enc")，开始自动部署（VLESS + Hysteria2 + IP 证书 + 订阅）...${RES}"
     if ! valid_port "$port" || ! valid_port "$hy2_port"; then
         echo -e "${RED_COLOR}端口必须是 1-65535 的数字：VLESS=$port Hy2=$hy2_port${RES}"
         return 1

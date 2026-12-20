@@ -43,11 +43,10 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-デフォルト設定で完全自動デプロイされます（VLESS 443/tcp、Hysteria2 443/udp、ML-KEM-768 native）。ポート、暗号化モード、偽装サイト、ノード名を対話形式で選びたい場合：
+インストール時に聞くのは1つだけ：6種類の VLESS Encryption のどれにするか（Enter で ML-KEM-768 native）。選んだら VLESS + Hysteria2 のデプロイ、IP証明書の取得、base64 + mihomo 購読の生成まで自動です。それも省略して全デフォルトにする場合：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh -o /tmp/easyxray-install.sh
-sudo bash /tmp/easyxray-install.sh --interactive
+curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
 要件：Linux VPS。セキュリティグループで **443/tcp**、**443/udp**、**8443/tcp**（サブスクリプション）を開放し、証明書の取得 / 更新時には **80/tcp** に到達でき、空いている必要があります。Docker がなければ自動でインストールされます。
