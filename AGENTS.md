@@ -22,7 +22,7 @@ shortest form. The full documentation set lives in [`docs/`](docs/README.md).
 - Comments follow Clean Code, in English: explain *why*, not *what*.
   User-facing script output stays Chinese.
 - User-visible behavior changes must update all five READMEs. All READMEs
-  share `assets/banner.svg`; do not generate per-language banner variants.
+  share `assets/banner.jpg`; do not generate per-language banner variants.
 - Do not create empty commits. Batch local changes, test, push once.
   Pushing to `main` publishes images; trigger it only when asked.
 - Verify before pushing: `bash tests/run.sh`, ShellCheck, `shfmt -i 4`,

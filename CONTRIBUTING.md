@@ -23,7 +23,7 @@ The Xray binary comes from the official `ghcr.io/xtls/xray-core` image.
   comments are in English and explain *why*, not *what* (Clean Code).
   User-facing script output stays Chinese.
 - User-visible changes update all five READMEs; all share the single
-  `assets/banner.svg`.
+  `assets/banner.jpg`.
 - No empty commits. Batch local changes, test, push once. Pushing to
   `main` publishes Docker images, so coordinate before pushing.
 

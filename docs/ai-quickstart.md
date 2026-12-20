@@ -51,7 +51,7 @@ Hysteria2 and subscriptions stay pending until `manage.sh sub` succeeds.
 | `.github/workflows/docker.yml` | Resolve newest core → smoke test → publish images |
 | `.github/workflows/qc.yml` | ShellCheck / shfmt / YAML / comment language / unit tests |
 | `tests/run.sh` | Unit tests with a stub xray binary (no Docker needed) |
-| `README*.md` + `assets/banner.svg` | Five languages sharing one banner |
+| `README*.md` + `assets/banner.jpg` | Five languages sharing one banner |
 | `docs/` | This documentation set (English) |
 
 ## 4. Hard constraints
@@ -70,7 +70,7 @@ Hysteria2 and subscriptions stay pending until `manage.sh sub` succeeds.
 5. **Defaults are a contract**: SNI `www.lovelive-anime.jp`,
    `VLESS_ENC=mlkem768-native`, node name `EasyXray`, subscription port 8443.
 6. **Five READMEs move together** on user-visible changes; all share the
-   single `assets/banner.svg`.
+   single `assets/banner.jpg`.
 7. **No empty commits.** Batch, test, push once. Pushing `main` publishes
    images — only when the maintainer asks.
 8. **Clean Code comments**, in English: why, not what. Script UI is Chinese.

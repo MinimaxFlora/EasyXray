@@ -111,7 +111,7 @@ if run_entrypoint "$d" bogus-mode; then bad "invalid VLESS_ENC rejected"; else o
 
 # Repository hygiene.
 check "five READMEs" bash -c 'test -f README.md && test -f README_zh.md && test -f README_ja.md && test -f README_ko.md && test -f README_zh_TW.md'
-check "banner exists" test -f assets/banner.svg
+check "banner exists" test -f assets/banner.jpg
 check "no stale repo URLs" bash -c "! grep -rn 'MinimaxFlora/Xray-Docker' --include='*.sh' --include='*.yml' --include='*.md' . | grep -v '^./.git/' | grep -v 'formerly\|Formerly\|renamed\|pre-rename'"
 check "compose has hy2 udp" grep -q 'HY2_PORT.*443/udp' docker-compose.yml
 check "env documents modes" grep -q 'mlkem768-random' .env

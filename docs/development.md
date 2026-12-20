@@ -38,5 +38,5 @@ new core release.
 - Comments: Clean Code, English, why not what. Script UI: Chinese.
 - Five READMEs (`README.md`, `README_zh.md`, `README_ja.md`,
   `README_ko.md`, `README_zh_TW.md`) move together and share
-  `assets/banner.svg`.
+  `assets/banner.jpg`.
 - No empty commits; batch local changes into as few commits as possible.
