@@ -515,6 +515,8 @@ RECREATE_XRAY() {
 INSTALL() {
     require_tty || return 1
     CHECK_ENV
+    local first_install=0
+    [ -f "$ENV_FILE" ] || first_install=1
     WRITE_DEFAULT_ENV
 
     local port hy2_port hy2_hop sni node_name image vless_enc
@@ -530,8 +532,12 @@ INSTALL() {
     # SNI and node name keep .env/default values; edit .env to change.
     echo -e "\n${PURPLE_COLOR}${BOLD}==== 部署 EasyXray 节点 ====${RES}"
     echo -e "VLESS $port/tcp · Hysteria2 $hy2_port/udp · SNI $sni · 节点名 $node_name"
-    vless_enc=$(choose_encryption "$vless_enc")
-    echo -e "${GREEN_COLOR}已选加密：$(enc_label "$vless_enc")，开始自动部署（VLESS + Hysteria2 + IP 证书 + 订阅）...${RES}"
+    # Encryption is chosen once, at first install; re-runs keep the
+    # existing mode and deploy straight away (menu item 4 switches).
+    if [ "$first_install" = "1" ]; then
+        vless_enc=$(choose_encryption "$vless_enc")
+    fi
+    echo -e "${GREEN_COLOR}加密模式：$(enc_label "$vless_enc")，开始自动部署（VLESS + Hysteria2 + IP 证书 + 订阅）...${RES}"
     if ! valid_port "$port" || ! valid_port "$hy2_port"; then
         echo -e "${RED_COLOR}端口必须是 1-65535 的数字：VLESS=$port Hy2=$hy2_port${RES}"
         return 1
@@ -601,6 +607,7 @@ INSTALL() {
     # IP certificate automatically so one command yields both nodes + subs.
     rm -f "$SUB_DIR/urls.txt"
     AUTO_CERT_AND_SUB
+    INSTALL_CLI >/dev/null 2>&1 || true
     SUCCESS
 }
 
@@ -845,9 +852,8 @@ SHOW_LOG() {
 }
 
 SUCCESS() {
-    local link hy2_link addr port hy2_port
+    local link addr port hy2_port
     link=$(GET_LINK)
-    hy2_link=$(GET_HY2_LINK)
     addr=$(env_get SERVER_ADDR "")
     port=$(env_get PORT "$DEFAULT_PORT")
     hy2_port=$(env_get HY2_PORT "$DEFAULT_HY2_PORT")
@@ -863,32 +869,17 @@ SUCCESS() {
     echo -e "${PURPLE_COLOR}==================================================${RES}"
     echo -e "  VLESS：    $addr:$port/tcp · XHTTP + Vision + REALITY"
     echo -e "             加密：$(enc_label "$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")")"
-    echo -e "  Hysteria2：$addr:$hy2_port/udp（端口跳跃 $(env_get HY2_HOP_RANGE "2800-3500")）"
+    if [ -s "$HY2_LINK_FILE" ]; then
+        echo -e "  Hysteria2：$addr:$hy2_port/udp（端口跳跃 $(env_get HY2_HOP_RANGE "2800-3500")）"
+    else
+        echo -e "  Hysteria2：未就绪（IP 证书没签下来，放行 80/tcp 后重跑安装补齐）"
+    fi
     echo -e "  伪装站点： $(env_get SNI "$DEFAULT_SNI")"
     echo -e "${PURPLE_COLOR}==================================================${RES}"
-
-    echo -e "\n${GREEN_COLOR}VLESS 链接：${RES}"
-    echo -e "${CYAN_COLOR}$link${RES}"
-    SHOW_QR "$link" vless
-
-    if [ -n "$hy2_link" ]; then
-        echo -e "\n${GREEN_COLOR}Hysteria2 链接：${RES}"
-        echo -e "${CYAN_COLOR}$hy2_link${RES}"
-        SHOW_QR "$hy2_link" hy2
-    else
-        echo -e "\n${YELLOW_COLOR}Hysteria2 还没就绪：IP 证书没签下来（多半是 80/tcp 没放行或被占用）${RES}"
-        echo -e "${YELLOW_COLOR}放行 80/tcp 后运行：sudo bash manage.sh sub（自动补 IP 证书 + Hy2 + 订阅）${RES}"
-    fi
-
-    if [ -s "$SUB_DIR/urls.txt" ]; then
-        echo -e "\n${GREEN_COLOR}订阅链接（base64 给 v2rayN / 小火箭，mihomo 给 Clash）：${RES}"
-        cat "$SUB_DIR/urls.txt"
-    elif [ -n "$hy2_link" ]; then
-        echo -e "\n${YELLOW_COLOR}订阅还没生成，运行：sudo bash manage.sh sub${RES}"
-    fi
-
-    echo -e "\n${GREEN_COLOR}以后随时查看：easyxray links（双链接 + 订阅）/ easyxray enc（切换六种加密）${RES}"
-    echo -e "${YELLOW_COLOR}提示：防火墙放行 $port/tcp、$hy2_port/udp、$(env_get HY2_HOP_RANGE "2800-3500")/udp、$(env_get SUB_PORT "8443")/tcp${RES}"
+    echo -e "  节点链接：$LINKS_FILE"
+    echo -e "  订阅链接：$SUB_DIR/urls.txt"
+    echo -e "  查看全部：输入 ${GREEN_COLOR}easyxray${RES} 选 5（二维码：easyxray qr）"
+    echo -e "${YELLOW_COLOR}  防火墙放行：$port/tcp、$hy2_port/udp、$(env_get HY2_HOP_RANGE "2800-3500")/udp、$(env_get SUB_PORT "8443")/tcp${RES}"
     echo
 }
 
@@ -936,6 +927,49 @@ get_public_ip() {
         esac
     done
     printf 'YOUR_SERVER_IP'
+}
+
+# HTTP-01 standalone needs port 80 free: stop whatever holds it (docker
+# container or systemd service), issue, then start it back.
+STOPPED_80_CONTAINERS=""
+STOPPED_80_SERVICE=""
+free_port_80() {
+    command -v ss >/dev/null 2>&1 || return 0
+    ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]' || return 0
+    echo -e "${YELLOW_COLOR}80 端口被占用，先停掉占用它的服务，签完证书再恢复...${RES}"
+    local cid
+    for cid in $(docker ps -q --filter 'publish=80' 2>/dev/null); do
+        docker stop "$cid" >/dev/null 2>&1 && STOPPED_80_CONTAINERS="$STOPPED_80_CONTAINERS $cid"
+    done
+    if ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]' &&
+        command -v systemctl >/dev/null 2>&1; then
+        local pid unit
+        pid=$(ss -ltnp 2>/dev/null | grep -E '[:.]80[[:space:]]' |
+            sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -n1)
+        if [ -n "$pid" ]; then
+            unit=$(systemctl status "$pid" 2>/dev/null |
+                sed -n 's/.*● \([^ ]*\.service\).*/\1/p' | head -n1)
+            if [ -n "$unit" ] && systemctl stop "$unit" 2>/dev/null; then
+                STOPPED_80_SERVICE="$unit"
+            fi
+        fi
+    fi
+    if ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
+        echo -e "${YELLOW_COLOR}80 端口仍被占用，签发可能失败${RES}"
+    fi
+}
+
+restore_port_80() {
+    local cid
+    for cid in $STOPPED_80_CONTAINERS; do
+        docker start "$cid" >/dev/null 2>&1 || true
+    done
+    STOPPED_80_CONTAINERS=""
+    if [ -n "$STOPPED_80_SERVICE" ]; then
+        systemctl start "$STOPPED_80_SERVICE" 2>/dev/null || true
+        echo -e "${GREEN_COLOR}已恢复 80 端口服务：$STOPPED_80_SERVICE${RES}"
+        STOPPED_80_SERVICE=""
+    fi
 }
 
 ISSUE_CERT() {
@@ -995,9 +1029,7 @@ ISSUE_CERT() {
             return 1
         fi
     fi
-    if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
-        echo -e "${YELLOW_COLOR}警告：80 端口已被占用，standalone 签发会失败，先停掉占用它的服务${RES}"
-    fi
+    free_port_80
 
     echo -e "\n${YELLOW_COLOR}注意：HTTP-01 必须能通过 80 端口访问到本机，且 80 端口空闲。${RES}"
     mkdir -p "$CERT_DIR"
@@ -1012,6 +1044,7 @@ ISSUE_CERT() {
 
     echo -e "${BLUE_COLOR}签发中：$host ...${RES}"
     if ! "$ACME" "${issue_args[@]}"; then
+        restore_port_80
         echo -e "${RED_COLOR}签发失败${RES}"
         echo -e "${YELLOW_COLOR}排查：${RES}"
         echo -e "  - 80 端口是否放行 / 被占用（systemctl stop nginx apache2）"
@@ -1032,6 +1065,7 @@ ISSUE_CERT() {
         fi
     fi
 
+    restore_port_80
     chmod 600 "$CERT_DIR/privkey.pem" 2>/dev/null || true
     chmod 644 "$CERT_DIR/fullchain.pem" 2>/dev/null || true
     "$ACME" --upgrade --auto-upgrade >/dev/null 2>&1 || true
@@ -1368,67 +1402,46 @@ EOF
 SHOW_MENU() {
     require_tty || return 1
     while true; do
-        echo -e "\n欢迎使用 EasyXray 管理脚本\n"
-        echo -e "${GREEN_COLOR}基础功能：${RES}"
-        echo -e "${GREEN_COLOR}1、安装 / 启动节点${RES}"
-        echo -e "${GREEN_COLOR}2、更新镜像${RES}"
-        echo -e "${GREEN_COLOR}3、卸载${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}服务管理：${RES}"
-        echo -e "${GREEN_COLOR}4、查看状态${RES}"
-        echo -e "${GREEN_COLOR}5、启动${RES}"
-        echo -e "${GREEN_COLOR}6、停止${RES}"
-        echo -e "${GREEN_COLOR}7、重启${RES}"
-        echo -e "${GREEN_COLOR}8、查看日志${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}节点管理：${RES}"
-        echo -e "${GREEN_COLOR}9、查看节点链接 + 二维码（VLESS + Hy2）${RES}"
-        echo -e "${GREEN_COLOR}10、导出客户端配置 client.json${RES}"
-        echo -e "${GREEN_COLOR}11、轮换节点密钥${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}配置管理：${RES}"
-        echo -e "${GREEN_COLOR}12、编辑 .env${RES}"
-        echo -e "${GREEN_COLOR}13、备份 data${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}订阅（HTTPS）：${RES}"
-        echo -e "${GREEN_COLOR}14、申请证书（域名 / IP，acme.sh）${RES}"
-        echo -e "${GREEN_COLOR}15、生成订阅（base64 + mihomo，自动补 IP 证书）${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}16、安装快捷命令（输入 easyxray 打开菜单）${RES}"
-        echo -e "${GREEN_COLOR}17、设置 VLESS Encryption 加密模式（六选一）${RES}"
-        echo -e "${GREEN_COLOR}-------------------${RES}"
-        echo -e "${GREEN_COLOR}0、退出脚本${RES}"
+        echo -e "\n${GREEN_COLOR}${BOLD}EasyXray${RES}"
+        echo -e "${GREEN_COLOR}1、更新镜像${RES}"
+        echo -e "${GREEN_COLOR}2、卸载${RES}"
+        echo -e "${GREEN_COLOR}3、轮换密钥${RES}"
+        echo -e "${GREEN_COLOR}4、换加密模式${RES}"
+        echo -e "${GREEN_COLOR}5、输出订阅信息${RES}"
+        echo -e "${GREEN_COLOR}0、退出${RES}"
         echo
-        if ! read -r -p "请输入选项 [0-17]: " choice; then
+        if ! read -r -p "请输入选项 [0-5]: " choice; then
             echo
             return 0
         fi
-
         case "$choice" in
-        1) INSTALL ;;
-        2) UPDATE ;;
-        3) UNINSTALL ;;
-        4) STATUS ;;
-        5) CHECK_ENV && compose up -d && echo -e "${GREEN_COLOR}已启动${RES}" ;;
-        6) CHECK_ENV && compose stop && echo -e "${GREEN_COLOR}已停止${RES}" ;;
-        7) CHECK_ENV && compose restart && echo -e "${GREEN_COLOR}已重启${RES}" ;;
-        8) SHOW_LOG ;;
-        9) SHOW_NODES ;;
-        10) EXPORT_CLIENT ;;
-        11) ROTATE_KEYS ;;
-        12) EDIT_ENV ;;
-        13) BACKUP ;;
-        14) CERT ;;
-        15) SUB ;;
-        16) INSTALL_CLI ;;
-        17) SET_ENCRYPTION ;;
+        1) UPDATE ;;
+        2) UNINSTALL ;;
+        3) ROTATE_KEYS ;;
+        4) SET_ENCRYPTION ;;
+        5) SHOW_NODES ;;
         0) exit 0 ;;
         *) echo -e "${RED_COLOR}无效选项${RES}" ;;
         esac
-
         echo
-        read -r -p "按回车继续..." _
+        read -r -p "按回车继续..." _ || return 0
     done
+}
+
+SHOW_QR_ONLY() {
+    local link hy2_link
+    link=$(GET_LINK)
+    hy2_link=$(GET_HY2_LINK)
+    [ -n "$link" ] || {
+        echo -e "${RED_COLOR}还没有节点，先运行安装脚本${RES}"
+        return 1
+    }
+    echo -e "${GREEN_COLOR}VLESS${RES}"
+    SHOW_QR "$link" vless
+    if [ -n "$hy2_link" ]; then
+        echo -e "${GREEN_COLOR}Hysteria2${RES}"
+        SHOW_QR "$hy2_link" hy2
+    fi
 }
 
 case "${1:-}" in
@@ -1436,6 +1449,7 @@ install) INSTALL ;;
 update) UPDATE ;;
 uninstall) UNINSTALL ;;
 links) SHOW_NODES ;;
+qr) SHOW_QR_ONLY ;;
 client) EXPORT_CLIENT ;;
 rotate) ROTATE_KEYS ;;
 cert) CERT ;;
@@ -1450,7 +1464,7 @@ log) SHOW_LOG ;;
 backup) BACKUP ;;
 "" | menu) SHOW_MENU ;;
 *)
-    echo -e "${RED_COLOR}用法：${RES}$0 [install|update|uninstall|links|client|rotate|cert|sub|cli|enc|status|start|stop|restart|log|backup]"
+    echo -e "${RED_COLOR}用法：${RES}$0 [install|update|uninstall|links|qr|client|rotate|cert|sub|cli|enc|status|start|stop|restart|log|backup]"
     exit 1
     ;;
 esac

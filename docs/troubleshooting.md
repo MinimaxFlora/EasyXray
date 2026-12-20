@@ -44,7 +44,7 @@ ML-KEM-768 authentication makes the VLESS link ~1.6 KB, so the QR code is
 inherently dense. Terminal output already uses the smallest form
 (half-height blocks, lowest error correction). Alternatives: use the
 subscription URL, copy the link text, or switch to an X25519 mode
-(menu item 17) for a much shorter link. `NO_QR=1 bash manage.sh links`
+(menu item 4) for a much shorter link. `NO_QR=1 bash manage.sh links`
 hides QR codes entirely.
 
 ## Image pull fails / old core after update

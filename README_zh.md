@@ -87,7 +87,7 @@ VLESS 节点要求客户端支持 VLESS Encryption（Xray-core ≥ 25.10；近�
 
 ## 🔐 VLESS Encryption 加密模式
 
-安装时选、菜单 17 选、或改 `.env` 的 `VLESS_ENC`。切换不轮换密钥，客户端重新导入链接即可。
+安装时选、菜单 4 选、或改 `.env` 的 `VLESS_ENC`。切换不轮换密钥，客户端重新导入链接即可。
 
 | `VLESS_ENC` | 认证 | 外观 | 链接/二维码大小 |
 | --- | --- | --- | --- |
@@ -176,7 +176,7 @@ IP 证书需要 **80/tcp** 可达且空闲（HTTP-01）。VLESS 不受影响。�
 <details>
 <summary><b>二维码太大扫不了</b></summary>
 
-ML-KEM-768 链接约 1.6 KB。用订阅链接或复制链接文本；切到 X25519 模式（菜单 17）链接会短很多；`NO_QR=1 bash manage.sh links` 可关掉二维码。PNG 在 `data/qr-vless.png` / `data/qr-hy2.png`。
+ML-KEM-768 链接约 1.6 KB。用订阅链接或复制链接文本；切到 X25519 模式（菜单 4）链接会短很多；`NO_QR=1 bash manage.sh links` 可关掉二维码。PNG 在 `data/qr-vless.png` / `data/qr-hy2.png`。
 
 </details>
 

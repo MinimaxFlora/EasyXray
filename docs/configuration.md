@@ -42,7 +42,7 @@ Notes:
 - Clients need a core with VLESS Encryption support (Xray-core ≥ 25.10;
   current v2rayN / Shadowrocket / mihomo releases qualify).
 
-Choose interactively during install, via menu item 17, or
+Choose interactively during install, via menu item 4, or
 `sudo bash manage.sh enc`.
 
 ## Ports and firewall

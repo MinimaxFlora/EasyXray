@@ -87,7 +87,7 @@ Clients need VLESS Encryption support for the VLESS node (Xray-core ≥ 25.10; c
 
 ## 🔐 VLESS Encryption modes
 
-Pick during install, from menu item 17, or with `VLESS_ENC` in `.env`. Switching never rotates keys; clients just re-import the link.
+Pick during install, from menu item 4, or with `VLESS_ENC` in `.env`. Switching never rotates keys; clients just re-import the link.
 
 | `VLESS_ENC` | Authentication | Appearance | Link / QR size |
 | --- | --- | --- | --- |
