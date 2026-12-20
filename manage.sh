@@ -333,11 +333,33 @@ WRITE_PORT_OVERRIDE() { # $1 = vless tcp, $2 = hy2 udp
 SETUP_HOP_RULE() { # $1 = hy2 udp port, $2 = hop range
     local hy2_port="$1" range="$2" hop
     [ -n "$range" ] || return 0
+    hop=$(printf '%s' "$range" | tr '-' ':')
+
+    # Prefer nftables (native on modern distros), iptables as fallback.
+    # Both do the same thing: redirect the whole UDP range to Hy2.
+    if command -v nft >/dev/null 2>&1; then
+        nft add table ip nat 2>/dev/null || true
+        nft 'add chain ip nat prerouting { type nat hook prerouting priority dstnat; }' 2>/dev/null || true
+        if ! nft list chain ip nat prerouting 2>/dev/null |
+            grep -q "udp dport $range redirect to :$hy2_port"; then
+            nft add rule ip nat prerouting udp dport "$range" \
+                redirect to ":$hy2_port" 2>/dev/null || true
+        fi
+        if nft list chain ip nat prerouting 2>/dev/null |
+            grep -q "udp dport $range redirect to :$hy2_port"; then
+            echo -e "${GREEN_COLOR}端口跳跃已启用（nft）：$range/udp -> $hy2_port/udp${RES}"
+            printf '@reboot root sleep 10; nft add table ip nat 2>/dev/null; nft %s 2>/dev/null; nft list chain ip nat prerouting 2>/dev/null | grep -q %s || nft add rule ip nat prerouting udp dport %s redirect to :%s\n' \
+                "'add chain ip nat prerouting { type nat hook prerouting priority dstnat; }'" \
+                "'udp dport $range redirect to :$hy2_port'" \
+                "$range" "$hy2_port" >/etc/cron.d/easyxray-hop 2>/dev/null || true
+            return 0
+        fi
+    fi
+
     if ! command -v iptables >/dev/null 2>&1; then
-        echo -e "${YELLOW_COLOR}没找到 iptables，端口跳跃未启用（Hy2 主端口 $hy2_port/udp 仍可用）${RES}"
+        echo -e "${YELLOW_COLOR}没找到 nft/iptables，端口跳跃未启用（Hy2 主端口 $hy2_port/udp 仍可用）${RES}"
         return 0
     fi
-    hop=$(printf '%s' "$range" | tr '-' ':')
     # Drop stale rules for this range pointing at an old port.
     while iptables -t nat -S PREROUTING 2>/dev/null |
         grep -q -- "--dport $hop -j REDIRECT"; do
@@ -348,10 +370,9 @@ SETUP_HOP_RULE() { # $1 = hy2 udp port, $2 = hop range
     done
     if iptables -t nat -A PREROUTING -p udp --dport "$hop" \
         -j REDIRECT --to-ports "$hy2_port" 2>/dev/null; then
-        echo -e "${GREEN_COLOR}端口跳跃已启用：$range/udp -> $hy2_port/udp${RES}"
+        echo -e "${GREEN_COLOR}端口跳跃已启用（iptables）：$range/udp -> $hy2_port/udp${RES}"
         # NAT rules do not survive reboot; re-add via cron.
-        printf '@reboot root sleep 10; iptables -t nat -C PREROUTING -p udp --dport %s -j REDIRECT --to-ports %s 2>/dev/null || iptables -t nat -A PREROUTING -p udp --dport %s -j REDIRECT --to-ports %s
-' \
+        printf '@reboot root sleep 10; iptables -t nat -C PREROUTING -p udp --dport %s -j REDIRECT --to-ports %s 2>/dev/null || iptables -t nat -A PREROUTING -p udp --dport %s -j REDIRECT --to-ports %s\n' \
             "$hop" "$hy2_port" "$hop" "$hy2_port" >/etc/cron.d/easyxray-hop 2>/dev/null || true
     else
         echo -e "${YELLOW_COLOR}iptables 规则添加失败，端口跳跃未启用（Hy2 主端口仍可用）${RES}"
@@ -359,9 +380,16 @@ SETUP_HOP_RULE() { # $1 = hy2 udp port, $2 = hop range
 }
 
 REMOVE_HOP_RULE() {
-    local range hop
+    local range hop handle
     range=$(env_get HY2_HOP_RANGE "2800-3500")
     hop=$(printf '%s' "$range" | tr '-' ':')
+    if command -v nft >/dev/null 2>&1; then
+        handle=$(nft -a list chain ip nat prerouting 2>/dev/null |
+            grep "udp dport $range redirect" |
+            sed -n 's/.*handle \([0-9]*\).*/\1/p' | head -n1)
+        [ -n "$handle" ] &&
+            nft delete rule ip nat prerouting handle "$handle" 2>/dev/null || true
+    fi
     if command -v iptables >/dev/null 2>&1; then
         while iptables -t nat -S PREROUTING 2>/dev/null |
             grep -q -- "--dport $hop -j REDIRECT"; do
