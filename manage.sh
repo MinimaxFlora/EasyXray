@@ -357,6 +357,20 @@ SHOW_QR() {
     fi
 }
 
+# The entrypoint renders configs only at container start, so a plain
+# `compose up -d` on a running container never picks up a new
+# certificate or rotated keys; force recreation instead.
+RECREATE_XRAY() {
+    compose up -d --force-recreate xray >/dev/null 2>&1 || return 1
+    WAIT_FOR_LINK >/dev/null 2>&1 || true
+    if [ -s "$CERT_DIR/fullchain.pem" ]; then
+        for _ in $(seq 1 15); do
+            [ -s "$HY2_LINK_FILE" ] && break
+            sleep 2
+        done
+    fi
+}
+
 INSTALL() {
     require_tty || return 1
     CHECK_ENV
@@ -422,8 +436,7 @@ INSTALL() {
 
 AUTO_CERT_AND_SUB() {
     if [ -s "$CERT_DIR/fullchain.pem" ]; then
-        compose up -d >/dev/null 2>&1 || true
-        WAIT_FOR_LINK >/dev/null 2>&1 || true
+        RECREATE_XRAY
         SUB
         return $?
     fi
@@ -432,8 +445,7 @@ AUTO_CERT_AND_SUB() {
     email=$(env_get ACME_EMAIL "")
     echo -e "${BLUE_COLOR}自动申请 IP 证书（Hysteria2 + HTTPS 订阅用，需要 80/tcp 可达）...${RES}"
     if ISSUE_CERT 2 "$host" "$email"; then
-        compose up -d >/dev/null 2>&1 || true
-        WAIT_FOR_LINK >/dev/null 2>&1 || true
+        RECREATE_XRAY
         SUB
     else
         echo -e "${YELLOW_COLOR}IP 证书没申请成功：VLESS 节点已可用，Hysteria2 和订阅先跳过${RES}"
@@ -573,8 +585,7 @@ ROTATE_KEYS() {
         echo -e "${RED_COLOR}生成新密钥失败${RES}"
         return 1
     fi
-    compose up -d >/dev/null 2>&1
-    WAIT_FOR_LINK
+    RECREATE_XRAY
     echo -e "${GREEN_COLOR}已轮换并重启${RES}"
     SHOW_NODES
 }
@@ -652,10 +663,12 @@ SHOW_LOG() {
 }
 
 SUCCESS() {
-    local link addr port
+    local link hy2_link addr port hy2_port
     link=$(GET_LINK)
+    hy2_link=$(GET_HY2_LINK)
     addr=$(env_get SERVER_ADDR "")
     port=$(env_get PORT "$DEFAULT_PORT")
+    hy2_port=$(env_get HY2_PORT "$DEFAULT_HY2_PORT")
 
     if [ -z "$addr" ] && [ -s "$INFO_FILE" ]; then
         addr=$(sed -n 's/^address[[:space:]]*:[[:space:]]*//p' "$INFO_FILE" | head -n1)
@@ -664,24 +677,36 @@ SUCCESS() {
 
     echo
     echo -e "${PURPLE_COLOR}==================================================${RES}"
-    echo -e "${GREEN_COLOR}${BOLD}  Xray 节点部署成功！${RES}"
+    echo -e "${GREEN_COLOR}${BOLD}  EasyXray 部署完成！${RES}"
     echo -e "${PURPLE_COLOR}==================================================${RES}"
-    echo -e "  协议组合：VLESS + XHTTP + REALITY + Vision"
-    echo -e "            + VLESS Encryption (ML-KEM-768)"
-    echo -e "  服务器：  $addr:$port"
-    echo -e "  伪装站点：$(env_get SNI "$DEFAULT_SNI")"
-    echo -e "  客户端配置：data/client.json"
-    echo -e "  节点链接：  data/vless-link.txt"
-    echo -e "  服务端配置：data/server.json（不用你管）"
+    echo -e "  VLESS：    $addr:$port/tcp · XHTTP + Vision + REALITY"
+    echo -e "             加密：$(enc_label "$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")")"
+    echo -e "  Hysteria2：$addr:$hy2_port/udp"
+    echo -e "  伪装站点： $(env_get SNI "$DEFAULT_SNI")"
     echo -e "${PURPLE_COLOR}==================================================${RES}"
 
-    echo -e "\n${GREEN_COLOR}节点链接（复制到 v2rayN：Ctrl+V 导入）${RES}"
+    echo -e "\n${GREEN_COLOR}VLESS 链接：${RES}"
     echo -e "${CYAN_COLOR}$link${RES}"
     SHOW_QR "$link" vless
 
-    echo -e "\n${GREEN_COLOR}导出客户端配置：sudo bash manage.sh client${RES}"
-    echo -e "${GREEN_COLOR}以后随时查看链接：sudo bash manage.sh links${RES}"
-    echo -e "${YELLOW_COLOR}提示：连不上先看安全组/防火墙是否放行 $port/tcp${RES}"
+    if [ -n "$hy2_link" ]; then
+        echo -e "\n${GREEN_COLOR}Hysteria2 链接：${RES}"
+        echo -e "${CYAN_COLOR}$hy2_link${RES}"
+        SHOW_QR "$hy2_link" hy2
+    else
+        echo -e "\n${YELLOW_COLOR}Hysteria2 还没就绪：IP 证书没签下来（多半是 80/tcp 没放行或被占用）${RES}"
+        echo -e "${YELLOW_COLOR}放行 80/tcp 后运行：sudo bash manage.sh sub（自动补 IP 证书 + Hy2 + 订阅）${RES}"
+    fi
+
+    if [ -s "$SUB_DIR/urls.txt" ]; then
+        echo -e "\n${GREEN_COLOR}订阅链接（base64 给 v2rayN / 小火箭，mihomo 给 Clash）：${RES}"
+        cat "$SUB_DIR/urls.txt"
+    elif [ -n "$hy2_link" ]; then
+        echo -e "\n${YELLOW_COLOR}订阅还没生成，运行：sudo bash manage.sh sub${RES}"
+    fi
+
+    echo -e "\n${GREEN_COLOR}以后随时查看：easyxray links（双链接 + 订阅）/ easyxray enc（切换六种加密）${RES}"
+    echo -e "${YELLOW_COLOR}提示：防火墙放行 $port/tcp、$hy2_port/udp、$(env_get SUB_PORT "8443")/tcp${RES}"
     echo
 }
 
@@ -772,6 +797,19 @@ ISSUE_CERT() {
         "$ACME" --register-account --server letsencrypt --force >/dev/null 2>&1 || true
     fi
 
+    # IP certificates need the shortlived profile; old acme.sh lacks it.
+    if [ "$mode" = "2" ] && ! "$ACME" --help 2>&1 | grep -q certificate-profile; then
+        echo -e "${BLUE_COLOR}acme.sh 版本太旧（不支持 IP 证书），先升级...${RES}"
+        "$ACME" --upgrade >/dev/null 2>&1 || true
+        if ! "$ACME" --help 2>&1 | grep -q certificate-profile; then
+            echo -e "${RED_COLOR}acme.sh 升级后仍不支持 --certificate-profile，无法签 IP 证书${RES}"
+            return 1
+        fi
+    fi
+    if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
+        echo -e "${YELLOW_COLOR}警告：80 端口已被占用，standalone 签发会失败，先停掉占用它的服务${RES}"
+    fi
+
     echo -e "\n${YELLOW_COLOR}注意：HTTP-01 必须能通过 80 端口访问到本机，且 80 端口空闲。${RES}"
     mkdir -p "$CERT_DIR"
 
@@ -817,7 +855,7 @@ ISSUE_CERT() {
     # CERT_HOST changed, so recreate xray to re-render links and enable Hy2.
     set_compose_cmd
     if [ -n "$COMPOSE_CMD" ]; then
-        compose up -d >/dev/null 2>&1 || true
+        compose up -d --force-recreate xray >/dev/null 2>&1 || true
         if [ -f "$SUB_DIR/nginx.conf" ]; then
             compose --profile sub up -d sub >/dev/null 2>&1 || true
         fi
@@ -1042,11 +1080,12 @@ SUB() {
     # The Hy2 inbound only appears after xray restarts with the certificate.
     if [ ! -s "$HY2_LINK_FILE" ]; then
         CHECK_ENV
-        compose up -d >/dev/null 2>&1 || true
-        for _ in $(seq 1 15); do
-            [ -s "$HY2_LINK_FILE" ] && break
-            sleep 2
-        done
+        RECREATE_XRAY
+    fi
+    if [ ! -s "$HY2_LINK_FILE" ]; then
+        echo -e "${RED_COLOR}Hysteria2 还没生成（证书在但容器没渲染出 Hy2），不生成残缺订阅${RES}"
+        echo -e "${YELLOW_COLOR}看日志：docker logs xray；证书文件：$CERT_DIR/fullchain.pem${RES}"
+        return 1
     fi
 
     local addr port hy2_port sni sub_port name host token www link hy2_link

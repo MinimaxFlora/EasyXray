@@ -116,5 +116,10 @@ check "no stale repo URLs" bash -c "! grep -rn 'MinimaxFlora/Xray-Docker' --incl
 check "compose has hy2 udp" grep -q 'HY2_PORT.*443/udp' docker-compose.yml
 check "env documents modes" grep -q 'mlkem768-random' .env
 
+check "install defaults interactive via tty" grep -q 'manage.sh" install </dev/tty' install.sh
+check "success shows hy2 and subs" bash -c "grep -q 'Hysteria2 链接' manage.sh && grep -q 'SUB_DIR/urls.txt' manage.sh"
+check "cert recreate forces rerender" grep -q 'up -d --force-recreate xray' manage.sh
+check "sub refuses missing hy2" grep -q '不生成残缺订阅' manage.sh
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

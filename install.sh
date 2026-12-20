@@ -27,9 +27,9 @@ TARGET="${EASYXRAY_HOME:-${XRAY_HOME:-/root/EasyXray}}"
 if [ -z "${EASYXRAY_HOME:-}${XRAY_HOME:-}" ] && [ ! -d "$TARGET" ] && [ -d /root/Xray-Docker ]; then
     TARGET=/root/Xray-Docker
 fi
-# curl | sudo bash cannot read answers, so it runs fully automatic;
-# use --interactive (or manage.sh directly) to answer prompts.
-INTERACTIVE=0
+# Prompts read from /dev/tty, so curl | sudo bash stays interactive
+# (port and encryption choices); --auto forces full defaults.
+INTERACTIVE=1
 
 for arg in "$@"; do
     case "$arg" in
@@ -122,11 +122,11 @@ ok "文件已就位：$TARGET（docker-compose.yml / manage.sh / .env）"
 
 cd "$TARGET" || die "无法进入 $TARGET"
 
-if [ "$INTERACTIVE" = "1" ]; then
-    exec bash "$TARGET/manage.sh" install
+if [ "$INTERACTIVE" = "1" ] && [ -r /dev/tty ]; then
+    bash "$TARGET/manage.sh" install </dev/tty
+else
+    NONINTERACTIVE=1 bash "$TARGET/manage.sh" install
 fi
-
-NONINTERACTIVE=1 bash "$TARGET/manage.sh" install
 
 # Shortcut so `easyxray` opens the menu from any directory.
 bash "$TARGET/manage.sh" cli >/dev/null 2>&1 || warn "快捷命令安装失败（可手动：bash $TARGET/manage.sh cli）"
@@ -134,7 +134,7 @@ bash "$TARGET/manage.sh" cli >/dev/null 2>&1 || warn "快捷命令安装失败�
 # Offer the menu only when a real terminal exists; never block on it.
 enter_menu() {
     if [ -r /dev/tty ]; then
-        printf "\n%s安装完成。按回车进入管理菜单（10 秒后自动跳过）：%s" "$GREEN" "$RES" >/dev/tty
+        printf "\n%b安装完成。按回车进入管理菜单（10 秒后自动跳过）：%b" "$GREEN" "$RES" >/dev/tty
         if IFS= read -r -t 10 _ </dev/tty; then
             exec bash "$TARGET/manage.sh" </dev/tty
         fi
