@@ -149,9 +149,9 @@ jobs:
               -v "$PWD/smoke-data:/data" \
               local/xray-node:smoke keygen
             mode="${enc##*-}"
-            grep -q "mlkem768x25519plus\.${mode}\.600s" smoke-data/server.json
-            sudo grep -q "mlkem768x25519plus\.${mode}\.0rtt" smoke-data/client.json
-            grep -q '"protocol": "hysteria"' smoke-data/server.json
+            sudo grep -q "mlkem768x25519plus\.${mode}\.600s" smoke-data/server.json
+            sudo sudo grep -q "mlkem768x25519plus\.${mode}\.0rtt" smoke-data/client.json
+            sudo grep -q '"protocol": "hysteria"' smoke-data/server.json
             sudo grep -q '^hysteria2://.*mport=2800-3500' smoke-data/hy2-link.txt
             test "$(sudo cat smoke-data/links.txt | wc -l)" = "2"
             echo "ok $enc"
