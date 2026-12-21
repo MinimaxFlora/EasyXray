@@ -445,7 +445,7 @@ write_links_and_info() {
     case "$ADDR" in
     *:*) _link_addr="[$ADDR]" ;;
     esac
-    LINK="vless://$UUID@$_link_addr:$PUBLIC_PORT?encryption=$ENC&flow=xtls-rprx-vision&security=reality&sni=$SNI&fp=chrome&pbk=$PUB&sid=$SID&spx=$_spx_enc&type=xhttp&mode=auto&path=$_path_enc#$_name_enc"
+    LINK="vless://$UUID@$_link_addr:$PUBLIC_PORT?encryption=$ENC&flow=xtls-rprx-vision&security=reality&sni=$SNI&fp=chrome&pbk=$PUB&sid=$SID&spx=$_spx_enc&type=xhttp&mode=auto&path=$_path_enc#${_name_enc}-VLESS"
     printf '%s\n' "$LINK" >"$LINK_FILE"
     printf '%s\n' "$LINK" >"$LINKS_FILE"
 
@@ -454,7 +454,7 @@ write_links_and_info() {
     if hy2_enabled; then
         _mport=""
         [ -n "$HY2_HOP_RANGE" ] && _mport="&mport=$HY2_HOP_RANGE"
-        HY2_LINK="hysteria2://$HY2_AUTH@$_link_addr:$HY2_PUBLIC_PORT?sni=$HY2_SNI&insecure=0$_mport#${_name_enc}-Hy2"
+        HY2_LINK="hysteria2://$HY2_AUTH@$_link_addr:$HY2_PUBLIC_PORT?sni=$HY2_SNI&insecure=0$_mport#${_name_enc}-Hysteria2"
         printf '%s\n' "$HY2_LINK" >"$HY2_LINK_FILE"
         printf '%s\n' "$HY2_LINK" >>"$LINKS_FILE"
     else

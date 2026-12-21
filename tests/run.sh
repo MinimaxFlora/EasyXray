@@ -224,6 +224,14 @@ check "language asked on install" bash -c \
     'grep -q "Select language" install.sh && grep -q "Select language" manage.sh'
 check "subscription www readable by nginx worker" \
     grep -q 'chown -R 101:101 "$SUB_DIR/www"' manage.sh
+check "mihomo hop-interval is plain seconds" bash -c \
+    'grep -q "hop-interval: 30$" manage.sh && ! grep -q "hop-interval: 30s" manage.sh'
+check "node names carry protocol" bash -c \
+    'grep -q "name}-VLESS" manage.sh && grep -q "name}-Hysteria2" manage.sh &&
+     grep -q "_name_enc}-VLESS" docker/entrypoint.sh &&
+     grep -q "_name_enc}-Hysteria2" docker/entrypoint.sh'
+check "subscription profile named" bash -c \
+    'grep -q "profile-title" manage.sh && grep -q "Content-Disposition" manage.sh'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]
