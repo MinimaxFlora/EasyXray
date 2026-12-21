@@ -1180,7 +1180,9 @@ EOF
 }
 
 start_sub() {
-    compose --profile sub up -d sub >/dev/null 2>&1 || {
+    # Force recreate so a regenerated nginx.conf/certificate is loaded;
+    # a plain up -d keeps the old container and its old config.
+    compose --profile sub up -d --force-recreate sub >/dev/null 2>&1 || {
         warn sub_failed
         return 1
     }
