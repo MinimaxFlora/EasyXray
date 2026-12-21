@@ -232,6 +232,9 @@ check "node names carry protocol" bash -c \
      grep -q "_name_enc}-Hysteria2" docker/entrypoint.sh'
 check "subscription profile named" bash -c \
     'grep -q "profile-title" manage.sh && grep -q "Content-Disposition" manage.sh'
+check "encryption menu offers six modes" bash -c \
+    'test "$(grep -cE "menu_item [1-6] .* enc_" manage.sh)" = 6 &&
+     grep -q "x25519-random" manage.sh'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

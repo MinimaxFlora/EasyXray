@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 
 ## 🔐 後量子加密
 
-VLESS Encryption 預設 **`mlkem768-random`**：ML-KEM-768 後量子金鑰交換 + 全流量隨機外觀。選單第 2 項在三種 ML-KEM-768 外觀間切換——`native`、`xorpub`（隱藏握手公鑰）、`random`——不輪換任何金鑰；切換後重新匯入連結或重新整理訂閱。`x25519-native/xorpub/random` 仍可在 `.env` 裡手動設定。
+VLESS Encryption 預設 **`mlkem768-random`**：ML-KEM-768 後量子金鑰交換 + 全流量隨機外觀。選單第 2 項在全部六種模式間切換——ML-KEM-768 與 X25519 各有 `native`、`xorpub`（隱藏握手公鑰）、`random` 三種外觀——不輪換任何金鑰；切換後重新匯入連結或重新整理訂閱。
 
 ## 🔗 訂閱
 

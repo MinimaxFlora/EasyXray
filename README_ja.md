@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 
 ## 🔐 耐量子暗号
 
-VLESS Encryptionのデフォルトは **`mlkem768-random`**：ML-KEM-768耐量子鍵交換＋完全ランダムな見た目です。メニュー2で3つのML-KEM-768外観（`native`、`xorpub`＝ハンドシェイク鍵を隠す、`random`）を切替できます。鍵は一切変わりません。切替後はリンクを再インポートするか購読を更新してください。`x25519-native/xorpub/random` は `.env` で手動設定すれば使えます。
+VLESS Encryptionのデフォルトは **`mlkem768-random`**：ML-KEM-768耐量子鍵交換＋完全ランダムな見た目です。メニュー2で全6モード（ML-KEM-768とX25519、それぞれ`native`、`xorpub`＝ハンドシェイク鍵を隠す、`random`）を切替できます。鍵は一切変わりません。切替後はリンクを再インポートするか購読を更新してください。
 
 ## 🔗 購読
 

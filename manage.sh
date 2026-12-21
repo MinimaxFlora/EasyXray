@@ -36,7 +36,7 @@ DEFAULT_NODE_NAME="EasyXray"
 DEFAULT_VLESS_ENC="mlkem768-random"
 DEFAULT_HOP_RANGE="2800-3500"
 PORT_SERIES="443,8443,9443,7443,10443,4443,5443,6443"
-ENC_MODES="mlkem768-native mlkem768-xorpub mlkem768-random"
+ENC_MODES="mlkem768-native mlkem768-xorpub mlkem768-random x25519-native x25519-xorpub x25519-random"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
 UI_LANG="zh"
 COMPOSE_CMD=""
@@ -96,7 +96,10 @@ declare -A MSG_ZH=(
     [enc_native]='ML-KEM-768 (native)  后量子'
     [enc_xorpub]='ML-KEM-768 (xorpub)  后量子 + 隐藏握手公钥'
     [enc_random]='ML-KEM-768 (random)  后量子 + 全流量随机外观（默认）'
-    [enc_prompt]='请选择 [1-3]（回车保持当前）: '
+    [enc_x_native]='X25519 (native)  经典'
+    [enc_x_xorpub]='X25519 (xorpub)  经典 + 隐藏握手公钥'
+    [enc_x_random]='X25519 (random)  经典 + 全流量随机外观'
+    [enc_prompt]='请选择 [1-6]（回车保持当前）: '
     [enc_switched]='加密模式已切换：%s（密钥不变）'
     [info_title]='节点信息'
     [f_address]='地址'
@@ -180,7 +183,10 @@ declare -A MSG_EN=(
     [enc_native]='ML-KEM-768 (native)  post-quantum'
     [enc_xorpub]='ML-KEM-768 (xorpub)  post-quantum + hidden handshake key'
     [enc_random]='ML-KEM-768 (random)  post-quantum + fully random appearance (default)'
-    [enc_prompt]='Choose [1-3] (Enter keeps current): '
+    [enc_x_native]='X25519 (native)  classic'
+    [enc_x_xorpub]='X25519 (xorpub)  classic + hidden handshake key'
+    [enc_x_random]='X25519 (random)  classic + fully random appearance'
+    [enc_prompt]='Choose [1-6] (Enter keeps current): '
     [enc_switched]='Encryption switched: %s (keys unchanged)'
     [info_title]='Node info'
     [f_address]='Address'
@@ -264,7 +270,10 @@ declare -A MSG_RU=(
     [enc_native]='ML-KEM-768 (native)  постквантовое'
     [enc_xorpub]='ML-KEM-768 (xorpub)  постквантовое + скрытый ключ рукопожатия'
     [enc_random]='ML-KEM-768 (random)  постквантовое + полностью случайный вид (по умолчанию)'
-    [enc_prompt]='Выберите [1-3] (Enter — оставить текущее): '
+    [enc_x_native]='X25519 (native)  классическое'
+    [enc_x_xorpub]='X25519 (xorpub)  классическое + скрытый ключ рукопожатия'
+    [enc_x_random]='X25519 (random)  классическое + полностью случайный вид'
+    [enc_prompt]='Выберите [1-6] (Enter — оставить текущее): '
     [enc_switched]='Шифрование изменено: %s (ключи не изменились)'
     [info_title]='Информация об узле'
     [f_address]='Адрес'
@@ -348,7 +357,10 @@ declare -A MSG_FA=(
     [enc_native]='ML-KEM-768 (native)  پساکوانتومی'
     [enc_xorpub]='ML-KEM-768 (xorpub)  پساکوانتومی + پنهان‌کردن کلید دست‌دهی'
     [enc_random]='ML-KEM-768 (random)  پساکوانتومی + ظاهر کاملاً تصادفی (پیش‌فرض)'
-    [enc_prompt]='انتخاب کنید [1-3] (Enter یعنی نگه‌داشتن فعلی): '
+    [enc_x_native]='X25519 (native)  کلاسیک'
+    [enc_x_xorpub]='X25519 (xorpub)  کلاسیک + پنهان‌کردن کلید دست‌دهی'
+    [enc_x_random]='X25519 (random)  کلاسیک + ظاهر کاملاً تصادفی'
+    [enc_prompt]='انتخاب کنید [1-6] (Enter یعنی نگه‌داشتن فعلی): '
     [enc_switched]='رمزنگاری تغییر کرد: %s (کلیدها تغییر نکردند)'
     [info_title]='اطلاعات نود'
     [f_address]='آدرس'
@@ -1507,6 +1519,9 @@ do_enc_switch() {
     menu_item 1 '🔐' enc_native
     menu_item 2 '🔐' enc_xorpub
     menu_item 3 '🔐' enc_random
+    menu_item 4 '🔑' enc_x_native
+    menu_item 5 '🔑' enc_x_xorpub
+    menu_item 6 '🔑' enc_x_random
     separator
     printf '%b' "$CYAN_N"
     msg enc_prompt
@@ -1522,6 +1537,9 @@ do_enc_switch() {
     1) chosen="$1" ;;
     2) chosen="$2" ;;
     3) chosen="$3" ;;
+    4) chosen="$4" ;;
+    5) chosen="$5" ;;
+    6) chosen="$6" ;;
     *) chosen="$current" ;;
     esac
     env_set VLESS_ENC "$chosen"

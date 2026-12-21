@@ -77,7 +77,7 @@ If 443 is occupied, each protocol independently falls forward through 443, 8443,
 
 ## 🔐 Post-quantum encryption
 
-VLESS Encryption defaults to **`mlkem768-random`**: ML-KEM-768 post-quantum key exchange with a fully random traffic appearance. Menu item 2 switches between the three ML-KEM-768 appearances — `native`, `xorpub` (hidden handshake key) and `random` — without rotating any keys; re-import the link or refresh the subscription afterwards. The `x25519-native/xorpub/random` modes still work when set manually in `.env`.
+VLESS Encryption defaults to **`mlkem768-random`**: ML-KEM-768 post-quantum key exchange with a fully random traffic appearance. Menu item 2 switches between all six modes — ML-KEM-768 and X25519, each in `native`, `xorpub` (hidden handshake key) and `random` appearances — without rotating any keys; re-import the link or refresh the subscription afterwards.
 
 ## 🔗 Subscriptions
 

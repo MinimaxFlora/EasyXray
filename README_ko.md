@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 
 ## 🔐 양자내성 암호화
 
-VLESS Encryption 기본값은 **`mlkem768-random`**입니다. ML-KEM-768 양자내성 키 교환에 완전 무작위 외형입니다. 메뉴 2번에서 세 가지 ML-KEM-768 외형(`native`, `xorpub`=핸드셰이크 키 숨김, `random`)을 전환할 수 있으며 키는 전혀 바뀌지 않습니다. 전환 후에는 링크를 다시 가져오거나 구독을 새로고침하세요. `x25519-native/xorpub/random`은 `.env`에서 수동으로 설정하면 쓸 수 있습니다.
+VLESS Encryption 기본값은 **`mlkem768-random`**입니다. ML-KEM-768 양자내성 키 교환에 완전 무작위 외형입니다. 메뉴 2번에서 전체 여섯 가지 모드(ML-KEM-768과 X25519, 각각 `native`, `xorpub`=핸드셰이크 키 숨김, `random`)를 전환할 수 있으며 키는 전혀 바뀌지 않습니다. 전환 후에는 링크를 다시 가져오거나 구독을 새로고침하세요.
 
 ## 🔗 구독
 
