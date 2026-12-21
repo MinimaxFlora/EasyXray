@@ -222,6 +222,8 @@ check "info box has subscriptions and paths only" bash -c \
      ! grep -q "show_qr" manage.sh'
 check "language asked on install" bash -c \
     'grep -q "Select language" install.sh && grep -q "Select language" manage.sh'
+check "subscription www readable by nginx worker" \
+    grep -q 'chown -R 101:101 "$SUB_DIR/www"' manage.sh
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

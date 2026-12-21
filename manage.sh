@@ -1160,6 +1160,14 @@ EOF
     } >"$SUB_DIR/urls.txt"
     chmod 600 "$SUB_DIR/nginx.conf" "$SUB_DIR/urls.txt" \
         "$www/base64.txt" "$www/mihomo.yaml"
+    # The nginx worker (uid 101 in nginx:alpine) must read the files;
+    # root-owned 0700/0600 made every subscription request 404.
+    if chown -R 101:101 "$SUB_DIR/www" 2>/dev/null; then
+        chmod 700 "$SUB_DIR/www" "$www"
+    else
+        chmod 755 "$SUB_DIR/www" "$www"
+        chmod 644 "$www/base64.txt" "$www/mihomo.yaml"
+    fi
 }
 
 start_sub() {
