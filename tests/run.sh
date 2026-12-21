@@ -145,9 +145,9 @@ check "i18n renders each language" bash -c '
     UI_LANG=ru; c=$(msg menu_update)
     UI_LANG=fa; d=$(msg menu_update)
     [ "$a" != "$b" ] && [ "$b" != "$c" ] && [ "$c" != "$d" ] && [ "$a" != "$d" ]'
-check "enc menu has 3 mlkem768 modes" bash -c '
+check "enc menu has 6 modes" bash -c '
     source ./manage.sh
-    [ "$ENC_MODES" = "mlkem768-native mlkem768-xorpub mlkem768-random" ]'
+    [ "$ENC_MODES" = "mlkem768-native mlkem768-xorpub mlkem768-random x25519-native x25519-xorpub x25519-random" ]'
 check "valid_port accepts 443" bash -c 'source ./manage.sh; valid_port 443'
 check "valid_port rejects 0" bash -c 'source ./manage.sh; ! valid_port 0'
 check "valid_port rejects text" bash -c 'source ./manage.sh; ! valid_port abc'
