@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <b>VLESS · XHTTP · REALITY · Vision（TCP）+ Hysteria2（UDP）· Docker · 自动证书与订阅</b><br>
-  一条命令在 VPS 上部署：密钥自动生成，双节点链接、二维码、订阅链接直接打印给你。
+  <b>VLESS · XHTTP · REALITY · Vision（TCP）+ Hysteria2（UDP）· Docker · 自动 IP 证书与订阅</b><br>
+  一条命令在 VPS 上部署双节点：先选语言，其余全部自动。
 </p>
 
 [![Build](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml/badge.svg)](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml)
@@ -18,24 +18,24 @@
 
 简体中文 · [繁體中文](README_zh_TW.md) · [English](README.md) · [日本語](README_ja.md) · [한국어](README_ko.md)
 
-[**一键部署**](#-一键部署) · [**加密模式**](#-vless-encryption-加密模式) · [**订阅**](#-订阅) · [**文档**](docs/README.md)
+[**一键部署**](#-一键部署) · [**后量子加密**](#-后量子加密) · [**订阅**](#-订阅) · [**文档**](docs/README.md)
 
 </div>
 
 ---
 
-**EasyXray**（原 Xray-Docker）在一个 Docker 容器里部署两个节点：TCP 的 **VLESS** 节点（**XHTTP + XTLS Vision + REALITY**）和 UDP 的 **Hysteria2** 节点（自动申请 IP 证书）。一个 TCP、一个 UDP，覆盖大多数网络环境；两个节点都以分享链接、二维码和 HTTPS 订阅（v2rayN / 小火箭用 base64，mihomo 用 YAML）交付。
+**EasyXray** 在一个 Docker 容器里部署两个节点：TCP 的 **VLESS** 节点（**XHTTP + XTLS Vision + REALITY**，带后量子 **ML-KEM-768** VLESS Encryption）和 UDP 的 **Hysteria2** 节点（支持端口跳跃）。两个节点都以分享链接、二维码和 HTTPS 订阅（v2rayN/小火箭用 base64，mihomo 用 YAML）交付。
 
 ## ✨ 亮点
 
 |  |  |
 | --- | --- |
-| 🚀 **一条命令** | 没 Docker 自动装，拉镜像、生成全部密钥、申请 IP 证书、打印链接/二维码/订阅；全自动模式不提问 |
-| 🔐 **六种加密模式** | VLESS Encryption 的认证与外观任选：X25519 或后量子 ML-KEM-768，各有 `native` / `xorpub` / `random` |
-| 📡 **TCP + UDP 双节点** | VLESS（XHTTP + Vision + REALITY）走 TCP，Hysteria2 走 UDP；端口都可自定义，也可相同 |
-| 📜 **自动 IP 证书** | acme.sh 申请 Let's Encrypt IP 证书并自动续期；菜单里也可改用域名证书 |
-| 🔗 **双订阅** | HTTPS base64 订阅（v2rayN / 小火箭）+ mihomo YAML 订阅，都包含两个节点 |
-| ♻️ **密钥稳定** | 密钥保存在 `data/keys.env`，重启、更新、切换加密模式都不会让已部署客户端失效 |
+| 🚀 **一条命令** | 没 Docker 自动装，密钥、IP 证书、链接、订阅全部自动生成 |
+| 🌐 **四种界面语言** | 首次运行只问语言：中文 / English / Русский / فارسی，之后全自动部署 |
+| 🔐 **默认后量子** | VLESS Encryption 默认 `mlkem768-random`，菜单里切换 native/xorpub/random，密钥不轮换 |
+| 📡 **TCP + UDP 双节点** | VLESS 走 TCP，Hysteria2 走 UDP 并支持 2800-3500 端口跳跃；都默认 443，被占用自动顺延 |
+| 📜 **固定 IP 证书** | Let’s Encrypt IP 证书自动申请、自动续签（每天检查，剩不到 2 天就续），不需要域名 |
+| 🔗 **双订阅** | HTTPS base64 + mihomo YAML，都包含两个节点 |
 
 ## 🚀 一键部署
 
@@ -43,157 +43,88 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-部署时只问一个问题：六种 VLESS Encryption 选哪种（回车默认 ML-KEM-768 native），选完自动部署 VLESS + Hysteria2、自动申请 IP 证书并生成 base64 + mihomo 订阅。连这一步也跳过、全默认：
+首次运行只问一个问题——界面语言——之后全自动部署到 `/opt/docker/EasyXray`：装 Docker（如果没有）、拉镜像、生成密钥、申请 IP 证书、启动双节点和订阅、安装 `EasyXray` 快捷命令。部署完成直接输出节点信息框、两个节点链接、两个订阅链接和两个二维码，并保存到文件（见下）。
+
+连语言也不问、全默认（中文界面）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-要求：Linux VPS；安全组放行 **443/tcp**、**443/udp + 2800-3500/udp**（Hy2 端口跳跃范围；443 被占用时 VLESS/Hy2 按 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443 顺序自动顺延）、**8443/tcp**（订阅），申请/续期证书时 **80/tcp** 可达且空闲。没有 Docker 会自动安装。
+要求：Linux VPS、root 权限；主机防火墙和云安全组放行 **443/tcp**、**443/udp + 2800-3500/udp**、订阅端口（默认 **8443/tcp**）和申请/续签证书用的 **80/tcp**。
 
-装完用菜单管理（或快捷命令 `easyxray`）：
+## 🎛 菜单
 
-```bash
-cd /opt/docker/EasyXray && sudo bash manage.sh
-```
+部署完在任意目录执行 `EasyXray`（或 `easyxray`）：
 
 ```text
-基础功能：1 安装/启动  2 更新镜像  3 卸载
-服务管理：4 状态  5 启动  6 停止  7 重启  8 日志
-节点管理：9 链接+二维码（VLESS+Hy2）  10 导出 client.json  11 轮换密钥
-配置管理：12 编辑 .env  13 备份 data
-订阅：14 申请证书（域名/IP）  15 生成订阅（base64+mihomo，自动补 IP 证书）
-16 安装快捷命令  17 设置加密模式（六选一）
-0 退出
+1 检测更新
+2 VLESS 后量子加密切换
+3 节点信息
+4 退出
 ```
 
-也可以不进菜单：`manage.sh install|links|client|enc|cert|sub|update|rotate|log|backup`。
-
-纯 Compose 也行，入口脚本会在首次启动时生成密钥和配置：
-
-```bash
-docker compose up -d
-docker compose logs xray | grep -E '^(vless|hysteria2)://'
-```
+菜单就这四项。检测更新会拉取最新镜像和管理脚本，有变化才重启；节点信息会重新输出链接、订阅和二维码。
 
 ## 📦 两个节点
 
 | 节点 | 组合 | 端口 | 证书 |
 | --- | --- | --- | --- |
-| **VLESS** | XHTTP 传输 · REALITY 伪装（`www.lovelive-anime.jp`）· XTLS Vision 流控 · VLESS Encryption | `PORT`/tcp（443） | 不需要（REALITY 借用目标站 TLS） |
-| **Hysteria2** | QUIC / HTTP-3，Xray 原生入站，兼容官方客户端 | `HY2_PORT`/udp（443） | Let's Encrypt IP 证书，自动申请续期 |
+| **VLESS** | XHTTP · REALITY（`www.lovelive-anime.jp`）· XTLS Vision · VLESS Encryption | `443/tcp` | 不需要（REALITY 借用目标站 TLS） |
+| **Hysteria2** | QUIC / HTTP-3，Xray 原生入站，端口跳跃 2800-3500 | `443/udp` | Let’s Encrypt IP 证书，自动申请续签 |
 
-VLESS 节点要求客户端支持 VLESS Encryption（Xray-core ≥ 25.10；近期 v2rayN、小火箭、mihomo 都支持）。Hysteria2 在 v2rayN、小火箭、mihomo、sing-box 类客户端和官方客户端里都能用。
+443 被占用时，两个协议各自按 443、8443、9443、7443、10443、4443、5443、6443 顺序顺延；订阅取第一个空闲的 443 系 TCP 端口（不与 VLESS 冲突，优先 8443）。
 
-## 🔐 VLESS Encryption 加密模式
+## 🔐 后量子加密
 
-安装时选、菜单 4 选、或改 `.env` 的 `VLESS_ENC`。切换不轮换密钥，客户端重新导入链接即可。
-
-| `VLESS_ENC` | 认证 | 外观 | 链接/二维码大小 |
-| --- | --- | --- | --- |
-| `x25519-native` | X25519 | 原生握手 | 短 |
-| `x25519-xorpub` | X25519 | 隐藏握手公钥 | 短 |
-| `x25519-random` | X25519 | 全流量随机外观 | 短 |
-| `mlkem768-native` | ML-KEM-768（后量子） | 原生握手 | 长 |
-| `mlkem768-xorpub` | ML-KEM-768（后量子） | 隐藏握手公钥 | 长 |
-| `mlkem768-random` | ML-KEM-768（后量子） | 全流量随机外观 | 长 |
-
-每种模式的临时密钥交换都是后量子的；区别在长期认证密钥和流量外观。ML-KEM-768 链接约 1.6 KB，二维码天生密——终端二维码已用最小形式（半高块 + 最低纠错），订阅链接则完全不用扫码。
+VLESS Encryption 默认 **`mlkem768-random`**：ML-KEM-768 后量子密钥交换 + 全流量随机外观。菜单第 2 项在三种 ML-KEM-768 外观间切换——`native`、`xorpub`（隐藏握手公钥）、`random`——不轮换任何密钥；切换后重新导入链接或刷新订阅。`x25519-native/xorpub/random` 仍可在 `.env` 里手动设置。
 
 ## 🔗 订阅
 
-安装后自动生成（证书成功时），通过 HTTPS 8443 端口的随机 token 路径提供：
+自动生成两个 HTTPS 订阅，都包含两个节点，路径带随机 token：
 
-```text
-v2rayN / 小火箭 / base64：https://<IP或域名>:8443/<token>/base64.txt
-mihomo / Clash：          https://<IP或域名>:8443/<token>/mihomo.yaml
-```
+- **base64** — v2rayN、小火箭及大多数通用客户端
+- **mihomo YAML** — mihomo / Clash.Meta，含 Hy2 端口跳跃
 
-两份都包含 VLESS + Hysteria2 两个节点。随时可 `sudo bash manage.sh sub` 重新生成；安装时证书失败（多半是 80 端口没放行）它也会自动重试，期间 VLESS 不受影响。
+订阅链接部署时直接输出，菜单第 3 项可再看，也保存在 `data/sub/urls.txt`。请当作密钥保管。
 
-## ⚙️ 配置
+## 📁 文件位置
 
-都在 `.env` 里，改完 `docker compose up -d` 生效；配置和链接每次启动重渲染，密钥不变。
+全部文件在 `/opt/docker/EasyXray`：
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `PORT` | `443` | VLESS 对外端口（TCP） |
-| `HY2_PORT` | `443` | Hysteria2 对外端口（UDP），可与 `PORT` 相同 |
-| `VLESS_ENC` | `mlkem768-native` | 加密模式（见上表） |
-| `SNI` | `www.lovelive-anime.jp` | 伪装站点 = REALITY target = serverName |
-| `SERVER_ADDR` | 空 | 链接里的公网 IP/域名，空=自动探测 |
-| `NODE_NAME` | `EasyXray` | 客户端节点名（仅 ASCII），Hy2 自动加 `-Hy2` |
-| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
-| `SUB_PORT` | `8443` | HTTPS 订阅端口 |
-| `IMAGE` | `dockorae/xray-core:latest` | 镜像；`latest` 跟随最新内核 |
+- `data/links.txt` — VLESS + Hysteria2 节点链接
+- `data/sub/urls.txt` — 订阅链接
+- `data/qr-vless.png / data/qr-hy2.png` — 二维码图片
+- `data/connection-info.txt` — 节点参数
+- `data/keys.env` — 全部密钥——请备份，不要外传
+- `.env` — 配置：语言、端口、加密模式、SNI
 
-## 📁 目录结构
+## 🔥 端口与防火墙
 
-```text
-.
-├── install.sh               # 一键 bootstrap
-├── manage.sh                # 菜单/CLI（安装、链接、证书、订阅…）
-├── docker-compose.yml       # xray 服务 + nginx 订阅服务
-├── Dockerfile               # 官方 xray 二进制 + Alpine
-├── docker/entrypoint.sh     # 密钥生成 + 配置/链接渲染
-├── .env                     # 端口、加密模式、SNI、节点名
-├── docs/                    # 架构、配置、排障文档（英文）
-├── tests/run.sh             # 单元测试（stub 内核，无需 Docker）
-└── data/                    # 首次启动后出现，挂载进容器
-    ├── keys.env             # ★ 全部密钥（0600），备份它
-    ├── server.json / client.json
-    ├── links.txt            # vless:// + hysteria2:// 链接
-    ├── certs/               # acme.sh 证书
-    └── sub/                 # 订阅文件 + nginx 配置
-```
-
-## 🏗 镜像与 CI
-
-| 来源 | 地址 |
-| --- | --- |
-| Docker Hub | [`dockorae/xray-core`](https://hub.docker.com/r/dockorae/xray-core) |
-| GHCR | [`ghcr.io/minimaxflora/xray-core`](https://github.com/MinimaxFlora/EasyXray/pkgs/container/xray-core) |
-| 架构 | `linux/amd64` + `linux/arm64` |
-| 标签 | `latest` + `v<内核版本>`，自动跟随 Xray-core 最新版 |
-
-镜像名是改名前的历史名称，保留是为了已有拉取不受影响。构建工作流发布前会冒烟测试（六种加密模式、Hy2 入站、`xray run -test`）；QC 跑 ShellCheck、shfmt、YAML 和单元测试。
-
-## 🛡 安全
-
-- `data/keys.env`、`data/links.txt`、`data/client.json` 和订阅链接等同于节点所有权，不要提交 git、不要外传。泄露后 `sudo bash manage.sh rotate` 并重新生成订阅。
-- 服务端封 `geoip:cn` / `geosite:cn` 出站，不开 API，每节点单用户。
-- 定期 `sudo bash manage.sh update` 跟进内核安全更新。
+主机防火墙和云安全组放行：VLESS 端口（TCP，默认 443）、Hysteria2 端口（UDP，默认 443）、跳跃范围 `2800-3500/udp`、订阅端口（TCP，默认 8443）、申请/续签 IP 证书用的 `80/tcp`。签发时 80 端口若被其他容器或服务占用，EasyXray 会先停掉它、签完再恢复。
 
 ## ❓ FAQ
 
-<details>
-<summary><b>装完没有 Hysteria2 / 订阅</b></summary>
+**需要域名吗？**
 
-IP 证书需要 **80/tcp** 可达且空闲（HTTP-01）。VLESS 不受影响。放行 80 后执行 `sudo bash manage.sh sub`，会自动补证书并生成双订阅。
+不需要。证书是固定 IP 证书，签给 VPS 的 IP，自动申请和续签。
 
-</details>
+**证书多久续一次？**
 
-<details>
-<summary><b>二维码太大扫不了</b></summary>
+IP 证书有效期约 6 天。每天定时检查，剩不到 2 天就自动续签，然后重启节点并重新生成订阅。
 
-ML-KEM-768 链接约 1.6 KB。用订阅链接或复制链接文本；切到 X25519 模式（菜单 4）链接会短很多；`NO_QR=1 bash manage.sh links` 可关掉二维码。PNG 在 `data/qr-vless.png` / `data/qr-hy2.png`。
+**更新会让客户端失效吗？**
 
-</details>
+不会。密钥保存在 `data/keys.env`，更新和切换加密只重新渲染配置。切换加密后重新导入链接即可。
 
-<details>
-<summary><b>从 Xray-Docker 升级</b></summary>
+**哪些客户端能用？**
 
-重跑安装脚本会复用 `/opt/docker/EasyXray` 和它的 `data/keys.env`，缺失字段（X25519 密钥对、Hy2 密码）原地补齐，已有客户端不受影响；默认 ML-KEM-768 native 模式下 VLESS 链接不变。
+链接和订阅覆盖 v2rayN、小火箭、mihomo/Clash.Meta。VLESS 节点要求客户端支持 XHTTP + REALITY + Vision 和 ML-KEM-768 VLESS Encryption。
 
-</details>
+**装在哪里？**
 
-<details>
-<summary><b>改端口</b></summary>
-
-改 `.env` 的 `PORT` / `HY2_PORT`（或安装时回答提示），然后 `docker compose up -d`。链接和订阅自动跟随，记得同步安全组。
-
-</details>
+`/opt/docker/EasyXray`，执行 `EasyXray` 打开菜单。
 
 ## 📄 License
 
-[MIT](LICENSE) · Copyright (c) 2026 MinimaxFlora。Xray-core 与 Hysteria2 是其各自作者的项目，本仓库只做打包与配置。
+MIT，见 [LICENSE](LICENSE)。

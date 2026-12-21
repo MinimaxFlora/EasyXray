@@ -1,42 +1,41 @@
 # Development
 
-## Local verification (no Docker needed)
+## Local verification
 
 ```bash
 bash tests/run.sh
 shellcheck install.sh manage.sh docker/entrypoint.sh tests/run.sh
 shfmt -i 4 -d install.sh manage.sh docker tests
-python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('.github/**/*.yml', recursive=True)]"
+python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('.github/**/*.yml',recursive=True)+['docker-compose.yml','docker-compose.build.yml']]"
+docker compose config -q   # if Docker is available
 ```
 
-`tests/run.sh` drives `docker/entrypoint.sh` with a stub `xray` binary and
-asserts: all six `VLESS_ENC` modes render matching server/client strings,
-the Hysteria2 inbound appears only with a certificate, pre-rename
-`keys.env` files are upgraded in place, and repository hygiene rules
-(English comments, five READMEs, no stale Xray-Docker URLs).
+`tests/run.sh` uses a stub `xray` binary, so it runs anywhere: all six
+encryption values render, the default is `mlkem768-random`, Hy2
+inbound/link appear only with a certificate, legacy `keys.env` upgrades
+in place, message keys are complete in zh/en/ru/fa, the menu has
+exactly four items, and repository hygiene holds.
+
+`manage.sh` is sourceable for unit tests; it only dispatches when
+executed directly.
 
 ## CI
 
-| Workflow | Trigger | What it does |
-| --- | --- | --- |
-| `qc.yml` | push / PR / manual | ShellCheck, shfmt, YAML parse, English-comment check, unit tests |
-| `docker.yml` | push to `main`, daily, manual | Resolve newest Xray core → build amd64 image → smoke test (keygen in all six modes, Hy2 inbound, `xray run -test`) → publish multi-arch `latest` + `v<core>` to GHCR and Docker Hub |
+- `qc.yml` (push/PR/dispatch): syntax, ShellCheck, shfmt, YAML parse,
+  English-only comments, unit tests.
+- `docker.yml` (push/PR/dispatch/daily): resolves the newest Xray-core
+  release, builds the image, smoke-tests keygen rendering for all six
+  encryption values plus `xray run -test`, then publishes
+  `ghcr.io/minimaxflora/xray-core` and Docker Hub `dockorae/xray-core`
+  as `latest` + `v<core version>`. A `workflow_dispatch` pin
+  (`xray_version`) publishes only that version tag, never `latest`.
+- `cleanup.yml`: weekly deletion of old workflow runs (keep 10 each).
 
 Pushing to `main` publishes images. Batch changes locally, verify, and
-push once when the maintainer asks. A manual `docker.yml` run with
-`xray_version` set is a rollback build: it publishes only that version tag
-and never moves `latest`.
+push once when the owner asks; do not trigger builds casually.
 
-## Release/versioning
+## Local image build
 
-There is no separate EasyXray version scheme: image tags mirror the baked-in
-Xray core version. The daily schedule rebuilds only when upstream ships a
-new core release.
-
-## Conventions
-
-- Comments: Clean Code, English, why not what. Script UI: Chinese.
-- Five READMEs (`README.md`, `README_zh.md`, `README_ja.md`,
-  `README_ko.md`, `README_zh_TW.md`) move together and share
-  `assets/banner.jpg`.
-- No empty commits; batch local changes into as few commits as possible.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```

@@ -22,7 +22,7 @@ body:
       label: Where does it fail?
       options:
         - Install script / Docker setup
-        - Certificate issue (IP / domain)
+        - IP certificate issue
         - VLESS node connection
         - Hysteria2 node connection
         - Subscription (base64 / mihomo)
@@ -33,7 +33,7 @@ body:
     id: log
     attributes:
       label: Error log
-      description: Redacted log excerpt (sudo bash manage.sh log), plus OS and CPU arch
+      description: Redacted log excerpt (docker logs xray), plus OS and CPU arch
       render: shell
     validations:
       required: true

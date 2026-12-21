@@ -1,64 +1,50 @@
 # Troubleshooting
 
-## Hysteria2 link missing / subscription not generated
+## Hysteria2 / subscription not ready after install
 
-The IP certificate could not be issued, almost always because **80/tcp**
-is blocked by the security group or occupied by another web server.
-VLESS keeps working meanwhile. Free port 80, then:
+The IP certificate could not be issued. VLESS still works. Allow
+`80/tcp` in the firewall **and** the cloud security group, then rerun
+the install script; it reuses existing keys and only completes the
+certificate, Hy2 and subscription steps. If something else holds port
+80, the script stops it during issuance and restores it afterwards.
 
-```bash
-sudo bash manage.sh sub   # retries the IP certificate, then both subscriptions
-```
+## Certificate renewal
 
-Let's Encrypt also rate-limits repeated issuance for the same IP; wait
-and retry instead of looping.
+A daily cron (`/etc/cron.d/easyxray-cert`) renews when fewer than two
+days remain; output goes to `data/renew.log`. Check the expiry in
+menu item 3 (node info). If the VPS public IP changed, renewal issues
+a fresh certificate for the new address automatically.
 
-## Client cannot connect (VLESS)
+## Ports moved away from 443
 
-Check in order:
+Something already occupied 443, so VLESS/Hy2/subscription fell forward
+through 443,8443,9443,7443,10443,4443,5443,6443. The final ports are in
+`.env` and in the node-info output; open those ports in the firewall
+and security group. Freeing 443 and rerunning the installer moves them
+back only if the containers are stopped first.
 
-1. Security group / firewall allows `PORT`/tcp (and `HY2_PORT`/udp for Hy2).
-2. Client core supports VLESS Encryption (Xray-core ≥ 25.10); older cores
-   fail with `unsupported encryption`.
-3. Container is up: `docker compose ps`, logs: `sudo bash manage.sh log`.
-4. Server can reach the camouflage site:
-   `docker compose exec xray xray tls ping www.lovelive-anime.jp`.
-5. Link fields (`encryption`, `pbk`, `sid`, `path`) match
-   `data/connection-info.txt`; re-import after switching `VLESS_ENC`.
+## Port hopping does not work
 
-## Client cannot connect (Hysteria2)
+The host needs `nft` or `iptables`; without either, hopping is skipped
+and the Hy2 main port still works. Also allow the whole
+`2800-3500/udp` range in the cloud security group. The rule is restored
+after reboot by `/etc/cron.d/easyxray-hop`.
 
-1. `HY2_PORT`/udp is open (UDP is a separate security-group rule).
-2. The certificate is valid: IP certificates live ~6 days and rely on the
-   acme.sh cron for renewal, which needs 80/tcp reachable at renewal time.
-3. The link `sni` equals the certificate host (`CERT_HOST` in `.env`).
+## Client cannot connect after switching encryption
 
-## Links contain YOUR_SERVER_IP
+The share link changes with the mode. Re-import from menu item 3 or
+refresh the subscription. The UUID did not change.
 
-Address auto-detection failed. Set `SERVER_ADDR=<IP or domain>` in `.env`
-and run `docker compose up -d`.
+## Links contain a wrong address
 
-## QR code is huge / hard to scan
+Set `SERVER_ADDR` in `/opt/docker/EasyXray/.env` to the public IP and
+rerun the installer (or `docker compose up -d --force-recreate`, then
+menu item 3; subscriptions regenerate on the next install/update).
 
-ML-KEM-768 authentication makes the VLESS link ~1.6 KB, so the QR code is
-inherently dense. Terminal output already uses the smallest form
-(half-height blocks, lowest error correction). Alternatives: use the
-subscription URL, copy the link text, or switch to an X25519 mode
-(menu item 4) for a much shorter link. `NO_QR=1 bash manage.sh links`
-hides QR codes entirely.
-
-## Image pull fails / old core after update
-
-`manage.sh update` pulls exactly the tag in `.env` `IMAGE`. If it is pinned
-to an old `:v<core>` tag, change it back to `:latest` first. If Docker Hub
-is unreachable, switch `IMAGE` to `ghcr.io/minimaxflora/xray-core:latest`.
-
-## Install prompt seems stuck under curl | bash
-
-Piped stdin cannot answer prompts; the one-liner therefore runs fully
-automatic with defaults. For interactive choices, download first:
+## Logs
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh -o /tmp/easyxray-install.sh
-sudo bash /tmp/easyxray-install.sh --interactive
+docker logs xray
+docker logs xray-sub
+cat /opt/docker/EasyXray/data/renew.log
 ```

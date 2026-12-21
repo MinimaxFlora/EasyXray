@@ -21,7 +21,7 @@ The Xray binary comes from the official `ghcr.io/xtls/xray-core` image.
   `install.sh` is only a bootstrap that downloads the runtime files.
 - Shell code: `bash -n` / `sh -n`, ShellCheck and `shfmt -i 4` must pass;
   comments are in English and explain *why*, not *what* (Clean Code).
-  User-facing script output stays Chinese.
+  User-facing script output is localized (zh/en/ru/fa) in manage.sh.
 - User-visible changes update all five READMEs; all share the single
   `assets/banner.jpg`.
 - No empty commits. Batch local changes, test, push once. Pushing to
@@ -36,5 +36,5 @@ shfmt -i 4 -d install.sh manage.sh docker tests
 ```
 
 The QC workflow runs the same checks; the build workflow additionally
-smoke-tests the image (all six `VLESS_ENC` modes, Hysteria2 inbound,
+smoke-tests the image (encryption modes, Hysteria2 inbound,
 `xray run -test`) before publishing.

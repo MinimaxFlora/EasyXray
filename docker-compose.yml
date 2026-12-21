@@ -18,7 +18,7 @@ services:
       SERVER_ADDR: ${SERVER_ADDR:-}
       CERT_HOST: ${CERT_HOST:-}
       NODE_NAME: ${NODE_NAME:-EasyXray}
-      VLESS_ENC: ${VLESS_ENC:-mlkem768-native}
+      VLESS_ENC: ${VLESS_ENC:-mlkem768-random}
       REGEN: ${REGEN:-0}
     ports:
       - "${PORT:-443}:443/tcp"
@@ -35,7 +35,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # HTTPS subscription, started by manage.sh once a certificate exists.
+  # HTTPS subscription; manage.sh starts it once the IP certificate exists.
   sub:
     image: nginx:alpine
     container_name: xray-sub

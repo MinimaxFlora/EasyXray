@@ -16,7 +16,7 @@ SNI="${SNI:-www.lovelive-anime.jp}"
 SERVER_ADDR="${SERVER_ADDR:-}"
 CERT_HOST="${CERT_HOST:-}"
 NODE_NAME="${NODE_NAME:-EasyXray}"
-VLESS_ENC="${VLESS_ENC:-mlkem768-native}"
+VLESS_ENC="${VLESS_ENC:-mlkem768-random}"
 REGEN="${REGEN:-0}"
 
 KEYS_FILE="$DATA_DIR/keys.env"
@@ -198,7 +198,7 @@ resolve_addr() {
 }
 
 # Hysteria2 needs a real certificate, so its inbound only exists once
-# manage.sh has issued one (IP or domain) into data/certs/.
+# manage.sh has issued the IP certificate into data/certs/.
 hy2_enabled() {
     [ -s "$CERT_FILE" ] && [ -s "$KEY_FILE" ]
 }
@@ -483,7 +483,7 @@ spiderX    : $SPX
 vless_enc  : $ENC
 hy2_auth   : $HY2_AUTH
 hy2_sni    : $HY2_SNI
-hy2_ready  : $(hy2_enabled && echo yes || echo "no (waiting for IP/domain certificate)")
+hy2_ready  : $(hy2_enabled && echo yes || echo "no (waiting for IP certificate)")
 
 How to use:
   1) copy a link from links.txt, in v2rayN / Shadowrocket import from clipboard
@@ -525,7 +525,7 @@ printf '\n%s\n' "$LINK"
 if [ -n "$HY2_LINK" ]; then
     printf '%s\n' "$HY2_LINK"
 else
-    log "hysteria2   : waiting for certificate (manage.sh cert), VLESS is ready"
+    log "hysteria2   : waiting for IP certificate, VLESS is ready"
 fi
 printf '\n'
 

@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <b>VLESS · XHTTP · REALITY · Vision (TCP) + Hysteria2 (UDP) · Docker · auto certificate &amp; subscriptions</b><br>
-  One command on a VPS: keys auto-generated, both node links, QR codes and subscription URLs printed for you.
+  <b>VLESS · XHTTP · REALITY · Vision (TCP) + Hysteria2 (UDP) · Docker · automatic IP certificate and subscriptions</b><br>
+  One command deploys both nodes on a VPS: pick a language, everything else is automatic.
 </p>
 
 [![Build](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml/badge.svg)](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml)
@@ -16,184 +16,115 @@
 [![Xray](https://img.shields.io/github/v/release/XTLS/Xray-core?label=Xray-core&color=6E4AFF)](https://github.com/XTLS/Xray-core)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · English · [日本語](README_ja.md) · [한국어](README_ko.md)
+English · [简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md)
 
-[**Quick start**](#-quick-start) · [**Encryption modes**](#-vless-encryption-modes) · [**Subscriptions**](#-subscriptions) · [**Docs**](docs/README.md)
+[**Install**](#-install) · [**Encryption**](#-post-quantum-encryption) · [**Subscriptions**](#-subscriptions) · [**Docs**](docs/README.md)
 
 </div>
 
 ---
 
-**EasyXray** (formerly Xray-Docker) deploys two nodes in one Docker container: a **VLESS** node over **XHTTP + XTLS Vision + REALITY** on TCP, and a **Hysteria2** node on UDP with an automatically issued IP certificate. One TCP node plus one UDP node cover most network conditions, and both are delivered as share links, QR codes and HTTPS subscriptions (base64 for v2rayN / Shadowrocket, YAML for mihomo).
+**EasyXray** runs two nodes in one Docker container: a TCP **VLESS** node (**XHTTP + XTLS Vision + REALITY** with post-quantum **ML-KEM-768** VLESS Encryption) and a UDP **Hysteria2** node with port hopping. Both are delivered as share links, QR codes and HTTPS subscriptions (base64 for v2rayN/Shadowrocket, YAML for mihomo).
 
 ## ✨ Highlights
 
 |  |  |
 | --- | --- |
-| 🚀 **One command** | Installs Docker if needed, pulls the image, generates every key, issues the IP certificate, prints links/QR/subscriptions — no questions in automatic mode |
-| 🔐 **Six encryption modes** | VLESS Encryption authentication and appearance are your choice: X25519 or post-quantum ML-KEM-768, each in `native` / `xorpub` / `random` |
-| 📡 **TCP + UDP** | VLESS (XHTTP + Vision + REALITY) on TCP, Hysteria2 on UDP; both ports are configurable and may be equal |
-| 📜 **Auto IP certificate** | Let's Encrypt IP certificate via acme.sh, auto-renewed; a domain certificate is available from the menu |
-| 🔗 **Dual subscriptions** | HTTPS base64 subscription (v2rayN / Shadowrocket) and mihomo YAML, both containing both nodes |
-| ♻️ **Stable keys** | Secrets persist in `data/keys.env`; restarts, updates and mode switches never invalidate deployed clients |
+| 🚀 **One command** | Docker is installed if missing; keys, IP certificate, links and subscriptions are all automatic |
+| 🌐 **Four UI languages** | First run asks only for the language: 中文 / English / Русский / فارسی, then deploys fully automatically |
+| 🔐 **Post-quantum by default** | VLESS Encryption defaults to `mlkem768-random`; switch native/xorpub/random in the menu, keys never rotate |
+| 📡 **TCP + UDP** | VLESS over TCP, Hysteria2 over UDP with 2800-3500 port hopping; both default to 443 and fall forward if occupied |
+| 📜 **Fixed IP certificate** | Let’s Encrypt IP certificate issued and renewed automatically (daily check, renews at <2 days left); no domain needed |
+| 🔗 **Two subscriptions** | HTTPS base64 + mihomo YAML, both containing both nodes |
 
-## 🚀 Quick start
+## 🚀 Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-Install asks exactly one question — which of the six VLESS Encryption modes (Enter = ML-KEM-768 native) — then deploys VLESS + Hysteria2, issues an IP certificate and generates base64 + mihomo subscriptions automatically. To skip even that and use all defaults:
+The first run asks one question — the UI language — then deploys everything automatically to `/opt/docker/EasyXray`: Docker (if missing), image pull, key generation, IP certificate, both nodes, subscriptions and the `EasyXray` shortcut command. When it finishes it prints the node info box, both links, both subscription URLs and both QR codes, and saves them to files (see below).
+
+Skip even the language question (Chinese UI, fully unattended):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-Requirements: a Linux VPS; open **443/tcp**, **443/udp + 2800-3500/udp** (Hysteria2 port-hopping range; if 443 is taken, VLESS/Hy2 fall forward through 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443), **8443/tcp** (subscription) in the security group, and **80/tcp** reachable and free while the certificate is issued/renewed. Docker is installed automatically if missing.
+Requirements: a Linux VPS with root; allow **443/tcp**, **443/udp + 2800-3500/udp**, the subscription port (**8443/tcp** by default) and **80/tcp** for certificate issuance/renewal, in both the host firewall and the cloud security group.
 
-After install, manage everything from the menu (or `easyxray` shortcut):
+## 🎛 Menu
 
-```bash
-cd /opt/docker/EasyXray && sudo bash manage.sh
-```
+After deployment, run `EasyXray` (or `easyxray`) anywhere:
 
 ```text
-1 Install / start      2 Update image        3 Uninstall
-4 Status               5 Start               6 Stop        7 Restart     8 Logs
-9 Links + QR codes     10 Export client.json 11 Rotate keys
-12 Edit .env           13 Backup data
-14 Certificate (domain / IP)                 15 Subscriptions (base64 + mihomo)
-16 Install shortcut    17 VLESS Encryption mode (six choices)
-0 Exit
+1 Check for updates
+2 Switch VLESS post-quantum encryption
+3 Node info
+4 Exit
 ```
 
-Non-menu equivalents: `manage.sh install|links|client|enc|cert|sub|update|rotate|log|backup`.
-
-Pure Compose also works; the entrypoint generates keys and renders configs on first start:
-
-```bash
-docker compose up -d
-docker compose logs xray | grep -E '^(vless|hysteria2)://'
-```
+That is the whole menu. Update check pulls the latest image and management script and restarts only if something changed; node info reprints links, subscriptions and QR codes.
 
 ## 📦 The two nodes
 
 | Node | Stack | Port | Certificate |
 | --- | --- | --- | --- |
-| **VLESS** | XHTTP transport · REALITY camouflage (`www.lovelive-anime.jp`) · XTLS Vision flow · VLESS Encryption | `PORT`/tcp (443) | none needed (REALITY borrows the target's TLS) |
-| **Hysteria2** | QUIC / HTTP-3, Xray native inbound, compatible with official clients | `HY2_PORT`/udp (443) | Let's Encrypt IP certificate, auto-issued and renewed |
+| **VLESS** | XHTTP · REALITY (`www.lovelive-anime.jp`) · XTLS Vision · VLESS Encryption | `443/tcp` | none (REALITY borrows the target site TLS) |
+| **Hysteria2** | QUIC / HTTP-3, native Xray inbound, port hopping 2800-3500 | `443/udp` | Let’s Encrypt IP certificate, auto-issued and renewed |
 
-Clients need VLESS Encryption support for the VLESS node (Xray-core ≥ 25.10; current v2rayN, Shadowrocket and mihomo releases qualify). Hysteria2 works in v2rayN, Shadowrocket, mihomo, sing-box clients and the official Hysteria2 client.
+If 443 is occupied, each protocol independently falls forward through 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443; the subscription takes the first free 443-series TCP port other than the VLESS port (preferring 8443).
 
-## 🔐 VLESS Encryption modes
+## 🔐 Post-quantum encryption
 
-Pick during install, from menu item 4, or with `VLESS_ENC` in `.env`. Switching never rotates keys; clients just re-import the link.
-
-| `VLESS_ENC` | Authentication | Appearance | Link / QR size |
-| --- | --- | --- | --- |
-| `x25519-native` | X25519 | plain handshake | short |
-| `x25519-xorpub` | X25519 | handshake public keys hidden | short |
-| `x25519-random` | X25519 | fully random-looking traffic | short |
-| `mlkem768-native` | ML-KEM-768 (post-quantum) | plain handshake | long |
-| `mlkem768-xorpub` | ML-KEM-768 (post-quantum) | handshake public keys hidden | long |
-| `mlkem768-random` | ML-KEM-768 (post-quantum) | fully random-looking traffic | long |
-
-The ephemeral key exchange is post-quantum in every mode; the choice is about the long-term authentication key and traffic appearance. ML-KEM-768 links are ~1.6 KB, so their QR codes are dense — terminal QR output already uses the smallest form (half-height blocks, lowest error correction), and the subscription URL avoids scanning altogether.
+VLESS Encryption defaults to **`mlkem768-random`**: ML-KEM-768 post-quantum key exchange with a fully random traffic appearance. Menu item 2 switches between the three ML-KEM-768 appearances — `native`, `xorpub` (hidden handshake key) and `random` — without rotating any keys; re-import the link or refresh the subscription afterwards. The `x25519-native/xorpub/random` modes still work when set manually in `.env`.
 
 ## 🔗 Subscriptions
 
-Generated automatically after install (certificate permitting) and served over HTTPS on port 8443 under a random token path:
+Two HTTPS subscriptions are generated automatically, each containing both nodes, behind a random token path:
 
-```text
-v2rayN / Shadowrocket / base64:  https://<IP-or-domain>:8443/<token>/base64.txt
-mihomo / Clash:                  https://<IP-or-domain>:8443/<token>/mihomo.yaml
-```
+- **base64** — v2rayN, Shadowrocket and most generic clients
+- **mihomo YAML** — mihomo / Clash.Meta, including Hy2 port hopping
 
-Both contain the VLESS and Hysteria2 nodes. Regenerate any time with `sudo bash manage.sh sub` — it also retries the IP certificate if that step failed during install (usually port 80 blocked; VLESS works regardless).
+The URLs are printed at deploy time, shown again by menu item 3, and saved in `data/sub/urls.txt`. Treat them as secrets.
 
-## ⚙️ Configuration
+## 📁 Files
 
-Everything lives in `.env`; edit and run `docker compose up -d`. Configs and links re-render on start, keys persist.
+Everything lives in `/opt/docker/EasyXray`:
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PORT` | `443` | VLESS public port (TCP) |
-| `HY2_PORT` | `443` | Hysteria2 public port (UDP), may equal `PORT` |
-| `VLESS_ENC` | `mlkem768-native` | Encryption mode (table above) |
-| `SNI` | `www.lovelive-anime.jp` | Camouflage site = REALITY target = serverName |
-| `SERVER_ADDR` | empty | Public IP/domain for links; empty = auto-detect |
-| `NODE_NAME` | `EasyXray` | Node name in clients (ASCII); Hy2 gets `-Hy2` |
-| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
-| `SUB_PORT` | `8443` | HTTPS subscription port |
-| `IMAGE` | `dockorae/xray-core:latest` | Image; `latest` follows the newest Xray core |
+- `data/links.txt` — VLESS + Hysteria2 share links
+- `data/sub/urls.txt` — subscription URLs
+- `data/qr-vless.png / data/qr-hy2.png` — QR code images
+- `data/connection-info.txt` — node parameters
+- `data/keys.env` — all secrets — back this up, never share
+- `.env` — settings: language, ports, encryption mode, SNI
 
-## 📁 Layout
+## 🔥 Ports and firewall
 
-```text
-.
-├── install.sh               # one-click bootstrap
-├── manage.sh                # menu / CLI (install, links, cert, sub, ...)
-├── docker-compose.yml       # xray service + nginx subscription service
-├── Dockerfile               # official xray binary on Alpine
-├── docker/entrypoint.sh     # key generation + config/link rendering
-├── .env                     # ports, encryption mode, SNI, node name
-├── docs/                    # architecture, configuration, troubleshooting
-├── tests/run.sh             # unit tests (stub xray, no Docker needed)
-└── data/                    # created on first start, bind-mounted
-    ├── keys.env             # ★ all secrets (0600) — back this up
-    ├── server.json / client.json
-    ├── links.txt            # vless:// + hysteria2:// links
-    ├── certs/               # acme.sh certificate
-    └── sub/                 # subscription files + nginx config
-```
-
-## 🏗 Images & CI
-
-| Source | Address |
-| --- | --- |
-| Docker Hub | [`dockorae/xray-core`](https://hub.docker.com/r/dockorae/xray-core) |
-| GHCR | [`ghcr.io/minimaxflora/xray-core`](https://github.com/MinimaxFlora/EasyXray/pkgs/container/xray-core) |
-| Architectures | `linux/amd64` + `linux/arm64` |
-| Tags | `latest` + `v<core version>`, auto-following upstream Xray-core releases |
-
-Image names predate the EasyXray rename and are kept so existing pulls keep working. The build workflow smoke-tests every image (all six encryption modes, Hysteria2 inbound, `xray run -test`) before publishing; QC runs ShellCheck, shfmt, YAML and unit tests.
-
-## 🛡 Security
-
-- `data/keys.env`, `data/links.txt`, `data/client.json` and subscription URLs equal node ownership — never commit or share them. Leaked? `sudo bash manage.sh rotate`, then regenerate the subscription.
-- The server blocks `geoip:cn` / `geosite:cn` outbound, exposes no API, and runs a single user per node.
-- Keep the image updated (`sudo bash manage.sh update`) to follow Xray core security fixes.
+Allow in the host firewall and cloud security group: the VLESS port (TCP, default 443), the Hysteria2 port (UDP, default 443), the hopping range `2800-3500/udp`, the subscription port (TCP, default 8443) and `80/tcp` for IP-certificate issuance and renewal. If port 80 is held by another container or service during issuance, EasyXray stops it and restores it afterwards.
 
 ## ❓ FAQ
 
-<details>
-<summary><b>Hysteria2 / subscription missing after install</b></summary>
+**Do I need a domain?**
 
-The IP certificate needs **80/tcp** reachable and free (HTTP-01). VLESS works without it. Open port 80 and run `sudo bash manage.sh sub`; it retries the certificate and then generates both subscriptions.
+No. The certificate is a fixed IP certificate for the VPS address, issued and renewed automatically.
 
-</details>
+**How often does the certificate renew?**
 
-<details>
-<summary><b>QR code too big to scan</b></summary>
+IP certificates live about 6 days. A daily cron checks and renews when fewer than two days remain, then restarts the nodes and regenerates subscriptions.
 
-ML-KEM-768 links are ~1.6 KB. Use the subscription URL or copy the link text, switch to an X25519 mode (menu 17) for a short link, or hide QR codes with `NO_QR=1 bash manage.sh links`. PNGs are saved as `data/qr-vless.png` / `data/qr-hy2.png`.
+**Will updates break my clients?**
 
-</details>
+No. Keys persist in `data/keys.env`; updates and encryption switches only re-render configs. After an encryption switch, re-import the link.
 
-<details>
-<summary><b>Upgrading from Xray-Docker</b></summary>
+**Which clients work?**
 
-Re-running the installer reuses `/opt/docker/EasyXray` and its `data/keys.env`; missing fields (X25519 pair, Hy2 password) are filled in place, so existing clients keep working. The VLESS link stays identical in the default ML-KEM-768 native mode.
+v2rayN, Shadowrocket and mihomo/Clash.Meta are covered by the links and subscriptions. The client must support XHTTP + REALITY + Vision and ML-KEM-768 VLESS Encryption for the VLESS node.
 
-</details>
+**Where is everything installed?**
 
-<details>
-<summary><b>Changing ports</b></summary>
-
-Set `PORT` / `HY2_PORT` in `.env`, then re-run the installer (or `sudo bash manage.sh install`): it rewrites the host port mappings, hop rule and subscriptions. Plain `docker compose up -d` does not update host mappings.
-
-</details>
+`/opt/docker/EasyXray`. Run `EasyXray` for the menu.
 
 ## 📄 License
 
-[MIT](LICENSE) · Copyright (c) 2026 MinimaxFlora. Xray-core and Hysteria2 are projects of their respective authors; this repository only packages and configures them.
+MIT. See [LICENSE](LICENSE).

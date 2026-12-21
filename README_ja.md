@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <b>VLESS · XHTTP · REALITY · Vision（TCP）+ Hysteria2（UDP）· Docker · 証明書とサブスクリプションの自動化</b><br>
-  VPS でコマンドを 1 つ実行するだけ：鍵は自動生成され、2 つのノードリンク、QR コード、サブスクリプション URL が表示されます。
+  <b>VLESS · XHTTP · REALITY · Vision（TCP）+ Hysteria2（UDP）· Docker · IP証明書と購読の自動化</b><br>
+  1コマンドでVPSに2ノードをデプロイ：言語を選ぶだけ、あとは全自動。
 </p>
 
 [![Build](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml/badge.svg)](https://github.com/MinimaxFlora/EasyXray/actions/workflows/docker.yml)
@@ -16,184 +16,115 @@
 [![Xray](https://img.shields.io/github/v/release/XTLS/Xray-core?label=Xray-core&color=6E4AFF)](https://github.com/XTLS/Xray-core)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · [English](README.md) · 日本語 · [한국어](README_ko.md)
+日本語 · [English](README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · [한국어](README_ko.md)
 
-[**クイックスタート**](#-クイックスタート) · [**暗号化モード**](#-vless-encryption-暗号化モード) · [**サブスクリプション**](#-サブスクリプション) · [**ドキュメント**](docs/README.md)
+[**インストール**](#-インストール) · [**耐量子暗号**](#-耐量子暗号) · [**購読**](#-購読) · [**ドキュメント**](docs/README.md)
 
 </div>
 
 ---
 
-**EasyXray**（旧 Xray-Docker）は、1 つの Docker コンテナに 2 つのノードをデプロイします。TCP の **VLESS** ノード（**XHTTP + XTLS Vision + REALITY**）と、IP 証明書を自動取得する UDP の **Hysteria2** ノードです。TCP と UDP を 1 つずつ用意することで、ほとんどのネットワーク環境に対応できます。どちらも共有リンク、QR コード、HTTPS サブスクリプション（v2rayN / Shadowrocket 向け base64、mihomo 向け YAML）で提供されます。
+**EasyXray** は1つのDockerコンテナで2つのノードを動かします：TCPの **VLESS**（**XHTTP + XTLS Vision + REALITY**、耐量子 **ML-KEM-768** VLESS Encryption）と、ポートホッピング対応のUDP **Hysteria2**。どちらも共有リンク、QRコード、HTTPS購読（v2rayN/Shadowrocket向けbase64、mihomo向けYAML）で提供されます。
 
-## ✨ 特長
+## ✨ 特徴
 
 |  |  |
 | --- | --- |
-| 🚀 **コマンド 1 つ** | Docker がなければインストールし、イメージを取得し、すべての鍵を生成し、IP 証明書を取得して、リンク / QR コード / サブスクリプションを表示します。自動モードでは質問されません |
-| 🔐 **6 種類の暗号化モード** | VLESS Encryption の認証と外観を選択できます：X25519 または耐量子 ML-KEM-768、それぞれ `native` / `xorpub` / `random` |
-| 📡 **TCP + UDP** | VLESS（XHTTP + Vision + REALITY）は TCP、Hysteria2 は UDP。両方のポートは変更可能で、同じ番号にもできます |
-| 📜 **IP 証明書の自動取得** | acme.sh で Let's Encrypt の IP 証明書を取得し、自動更新します。メニューからドメイン証明書も選べます |
-| 🔗 **2 種類のサブスクリプション** | HTTPS の base64 サブスクリプション（v2rayN / Shadowrocket）と mihomo YAML。どちらにも 2 つのノードが含まれます |
-| ♻️ **安定した鍵** | シークレットは `data/keys.env` に保存されます。再起動、更新、モード切替で既存クライアントが無効になることはありません |
+| 🚀 **1コマンド** | Dockerが無ければ自動インストール。鍵、IP証明書、リンク、購読はすべて自動 |
+| 🌐 **UI言語は4つ** | 初回に言語だけ質問：中文 / English / Русский / فارسی。その後は全自動 |
+| 🔐 **デフォルトで耐量子** | VLESS Encryptionは `mlkem768-random` がデフォルト。native/xorpub/randomはメニューで切替、鍵は変わらない |
+| 📡 **TCP + UDP** | VLESSはTCP、Hysteria2はUDP＋2800-3500ポートホッピング。どちらも443がデフォルトで、使用中なら自動で繰り下げ |
+| 📜 **固定IP証明書** | Let’s Encrypt IP証明書を自動発行・自動更新（毎日確認、残り2日未満で更新）。ドメイン不要 |
+| 🔗 **2つの購読** | HTTPS base64 + mihomo YAML、どちらも両ノード入り |
 
-## 🚀 クイックスタート
+## 🚀 インストール
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-インストール時に聞くのは1つだけ：6種類の VLESS Encryption のどれにするか（Enter で ML-KEM-768 native）。選んだら VLESS + Hysteria2 のデプロイ、IP証明書の取得、base64 + mihomo 購読の生成まで自動です。それも省略して全デフォルトにする場合：
+初回はUI言語を1つ聞くだけで、あとは `/opt/docker/EasyXray` へ全自動デプロイします：Docker（無ければ）インストール、イメージ取得、鍵生成、IP証明書発行、両ノードと購読の起動、`EasyXray` ショートカット設置。完了するとノード情報、両リンク、両購読URL、両QRコードを表示し、ファイルにも保存します。
+
+言語質問も省略（中国語UI、完全無人）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash -s -- --auto
 ```
 
-要件：Linux VPS。セキュリティグループで **443/tcp**、**443/udp + 2800-3500/udp**（Hy2 ポートホッピング範囲。443 が使用中なら 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443 の順に自動で繰り下がります）、**8443/tcp**（サブスクリプション）を開放し、証明書の取得 / 更新時には **80/tcp** に到達でき、空いている必要があります。Docker がなければ自動でインストールされます。
+要件：root権限のあるLinux VPS。ホストのファイアウォールとクラウドのセキュリティグループで **443/tcp**、**443/udp + 2800-3500/udp**、購読ポート（デフォルト **8443/tcp**）、証明書発行/更新用の **80/tcp** を許可してください。
 
-インストール後はメニュー（または `easyxray` ショートカット）で管理できます：
+## 🎛 メニュー
 
-```bash
-cd /opt/docker/EasyXray && sudo bash manage.sh
-```
+デプロイ後はどこでも `EasyXray`（または `easyxray`）を実行：
 
 ```text
-1 インストール / 起動   2 イメージ更新        3 アンインストール
-4 状態                  5 起動                6 停止        7 再起動     8 ログ
-9 リンク + QR コード    10 client.json を書き出し  11 鍵のローテーション
-12 .env を編集          13 data をバックアップ
-14 証明書（ドメイン / IP）                    15 サブスクリプション（base64 + mihomo）
-16 ショートカットをインストール  17 VLESS Encryption モード（6 種類から選択）
-0 終了
+1 更新を確認
+2 VLESS耐量子暗号の切替
+3 ノード情報
+4 終了
 ```
 
-メニューを使わない場合：`manage.sh install|links|client|enc|cert|sub|update|rotate|log|backup`。
+メニューはこの4つだけです。更新確認は最新イメージと管理スクリプトを取得し、変化がある時だけ再起動します。ノード情報はリンク・購読・QRコードを再表示します。
 
-純粋な Compose でも動作します。エントリポイントが初回起動時に鍵を生成し、設定をレンダリングします：
-
-```bash
-docker compose up -d
-docker compose logs xray | grep -E '^(vless|hysteria2)://'
-```
-
-## 📦 2 つのノード
+## 📦 2つのノード
 
 | ノード | 構成 | ポート | 証明書 |
 | --- | --- | --- | --- |
-| **VLESS** | XHTTP トランスポート · REALITY 偽装（`www.lovelive-anime.jp`）· XTLS Vision フロー · VLESS Encryption | `PORT`/tcp（443） | 不要（REALITY が対象サイトの TLS を借用） |
-| **Hysteria2** | QUIC / HTTP-3、Xray ネイティブのインバウンド、公式クライアントと互換 | `HY2_PORT`/udp（443） | Let's Encrypt IP 証明書、自動取得・自動更新 |
+| **VLESS** | XHTTP · REALITY（`www.lovelive-anime.jp`）· XTLS Vision · VLESS Encryption | `443/tcp` | 不要（REALITYが対象サイトのTLSを借用） |
+| **Hysteria2** | QUIC / HTTP-3、Xrayネイティブ、ポートホッピング2800-3500 | `443/udp` | Let’s Encrypt IP証明書、自動発行・更新 |
 
-VLESS ノードには VLESS Encryption 対応クライアントが必要です（Xray-core ≥ 25.10。最近の v2rayN、Shadowrocket、mihomo は対応しています）。Hysteria2 は v2rayN、Shadowrocket、mihomo、sing-box 系クライアント、公式 Hysteria2 クライアントで利用できます。
+443が使用中の場合、各プロトコルは 443, 8443, 9443, 7443, 10443, 4443, 5443, 6443 の順に繰り下がります。購読はVLESSと重ならない最初の空き443系TCPポート（8443優先）を使います。
 
-## 🔐 VLESS Encryption 暗号化モード
+## 🔐 耐量子暗号
 
-インストール時、メニュー 17、または `.env` の `VLESS_ENC` で選択できます。切り替えても鍵はローテーションされません。クライアントはリンクを再インポートするだけです。
+VLESS Encryptionのデフォルトは **`mlkem768-random`**：ML-KEM-768耐量子鍵交換＋完全ランダムな見た目です。メニュー2で3つのML-KEM-768外観（`native`、`xorpub`＝ハンドシェイク鍵を隠す、`random`）を切替できます。鍵は一切変わりません。切替後はリンクを再インポートするか購読を更新してください。`x25519-native/xorpub/random` は `.env` で手動設定すれば使えます。
 
-| `VLESS_ENC` | 認証 | 外観 | リンク / QR コードのサイズ |
-| --- | --- | --- | --- |
-| `x25519-native` | X25519 | 通常のハンドシェイク | 短い |
-| `x25519-xorpub` | X25519 | ハンドシェイク公開鍵を隠す | 短い |
-| `x25519-random` | X25519 | 完全にランダムに見える通信 | 短い |
-| `mlkem768-native` | ML-KEM-768（耐量子） | 通常のハンドシェイク | 長い |
-| `mlkem768-xorpub` | ML-KEM-768（耐量子） | ハンドシェイク公開鍵を隠す | 長い |
-| `mlkem768-random` | ML-KEM-768（耐量子） | 完全にランダムに見える通信 | 長い |
+## 🔗 購読
 
-一時的な鍵交換はどのモードでも耐量子です。違いは長期認証鍵と通信の外観です。ML-KEM-768 のリンクは約 1.6 KB あるため QR コードは密になります。ターミナルの QR 出力はすでに最小形式（半分の高さのブロック、最低の誤り訂正）になっており、サブスクリプション URL を使えばスキャン自体が不要です。
+両ノード入りのHTTPS購読を2つ自動生成します。パスにはランダムトークンが付きます：
 
-## 🔗 サブスクリプション
+- **base64** — v2rayN、Shadowrocket、その他一般的なクライアント
+- **mihomo YAML** — mihomo / Clash.Meta（Hy2ポートホッピング含む）
 
-インストール後に自動生成され（証明書が取得できた場合）、ランダムなトークンパスで HTTPS 8443 ポートから提供されます：
+URLはデプロイ時に表示され、メニュー3でも確認でき、`data/sub/urls.txt` にも保存されます。秘密情報として扱ってください。
 
-```text
-v2rayN / Shadowrocket / base64:  https://<IP-or-domain>:8443/<token>/base64.txt
-mihomo / Clash:                  https://<IP-or-domain>:8443/<token>/mihomo.yaml
-```
+## 📁 ファイル
 
-どちらにも VLESS と Hysteria2 の両ノードが含まれます。いつでも `sudo bash manage.sh sub` で再生成できます。インストール時に IP 証明書の取得に失敗していた場合（通常はポート 80 がブロックされているため。VLESS は問題なく動作します）は、その再試行も行います。
+すべて `/opt/docker/EasyXray` の下にあります：
 
-## ⚙️ 設定
+- `data/links.txt` — VLESS + Hysteria2 共有リンク
+- `data/sub/urls.txt` — 購読URL
+- `data/qr-vless.png / data/qr-hy2.png` — QRコード画像
+- `data/connection-info.txt` — ノードパラメータ
+- `data/keys.env` — 全秘密鍵——バックアップし、共有しないこと
+- `.env` — 設定：言語、ポート、暗号モード、SNI
 
-すべて `.env` にあります。編集して `docker compose up -d` を実行してください。設定とリンクは起動時に再レンダリングされ、鍵は保持されます。
+## 🔥 ポートとファイアウォール
 
-| 変数 | デフォルト | 意味 |
-| --- | --- | --- |
-| `PORT` | `443` | VLESS の公開ポート（TCP） |
-| `HY2_PORT` | `443` | Hysteria2 の公開ポート（UDP）。`PORT` と同じでも可 |
-| `VLESS_ENC` | `mlkem768-native` | 暗号化モード（上の表を参照） |
-| `SNI` | `www.lovelive-anime.jp` | 偽装サイト = REALITY target = serverName |
-| `SERVER_ADDR` | 空 | リンク用の公開 IP / ドメイン。空 = 自動検出 |
-| `NODE_NAME` | `EasyXray` | クライアントでのノード名（ASCII）。Hy2 には `-Hy2` が付きます |
-| `HY2_HOP_RANGE` | `2800-3500` | Hysteria2 port-hopping range (UDP) |
-| `SUB_PORT` | `8443` | HTTPS サブスクリプションのポート |
-| `IMAGE` | `dockorae/xray-core:latest` | イメージ。`latest` は最新の Xray コアに追従します |
-
-## 📁 ディレクトリ構成
-
-```text
-.
-├── install.sh               # ワンクリック bootstrap
-├── manage.sh                # メニュー / CLI（install、links、cert、sub、...）
-├── docker-compose.yml       # xray サービス + nginx サブスクリプションサービス
-├── Dockerfile               # Alpine 上の公式 xray バイナリ
-├── docker/entrypoint.sh     # 鍵生成 + 設定 / リンクのレンダリング
-├── .env                     # ポート、暗号化モード、SNI、ノード名
-├── docs/                    # アーキテクチャ、設定、トラブルシューティング
-├── tests/run.sh             # ユニットテスト（スタブ xray、Docker 不要）
-└── data/                    # 初回起動時に作成され、バインドマウントされます
-    ├── keys.env             # ★ すべてのシークレット（0600）— バックアップしてください
-    ├── server.json / client.json
-    ├── links.txt            # vless:// + hysteria2:// リンク
-    ├── certs/               # acme.sh 証明書
-    └── sub/                 # サブスクリプションファイル + nginx 設定
-```
-
-## 🏗 イメージと CI
-
-| ソース | アドレス |
-| --- | --- |
-| Docker Hub | [`dockorae/xray-core`](https://hub.docker.com/r/dockorae/xray-core) |
-| GHCR | [`ghcr.io/minimaxflora/xray-core`](https://github.com/MinimaxFlora/EasyXray/pkgs/container/xray-core) |
-| アーキテクチャ | `linux/amd64` + `linux/arm64` |
-| タグ | `latest` + `v<core version>`。上流の Xray-core リリースに自動追従 |
-
-イメージ名は EasyXray への改名以前のもので、既存の pull が壊れないよう維持されています。ビルドワークフローは公開前にすべてのイメージをスモークテストします（6 種類の暗号化モード、Hysteria2 インバウンド、`xray run -test`）。QC では ShellCheck、shfmt、YAML、ユニットテストを実行します。
-
-## 🛡 セキュリティ
-
-- `data/keys.env`、`data/links.txt`、`data/client.json`、サブスクリプション URL はノードの所有権そのものです。コミットしたり共有したりしないでください。漏洩した場合は `sudo bash manage.sh rotate` を実行し、サブスクリプションを再生成してください。
-- サーバーは `geoip:cn` / `geosite:cn` への送信をブロックし、API を公開せず、ノードごとに単一ユーザーで動作します。
-- Xray コアのセキュリティ修正に追従するため、イメージを更新してください（`sudo bash manage.sh update`）。
+ホストのファイアウォールとクラウドのセキュリティグループで許可：VLESSポート（TCP、デフォルト443）、Hysteria2ポート（UDP、デフォルト443）、ホッピング範囲 `2800-3500/udp`、購読ポート（TCP、デフォルト8443）、IP証明書発行/更新用の `80/tcp`。発行時に80番を他のコンテナやサービスが使っていれば、EasyXrayが止めて発行後に戻します。
 
 ## ❓ FAQ
 
-<details>
-<summary><b>インストール後に Hysteria2 / サブスクリプションがない</b></summary>
+**ドメインは必要ですか？**
 
-IP 証明書には **80/tcp** に到達でき、空いている必要があります（HTTP-01）。VLESS は証明書なしでも動作します。ポート 80 を開放して `sudo bash manage.sh sub` を実行してください。証明書を再試行し、2 種類のサブスクリプションを生成します。
+不要です。証明書はVPSのIPに対する固定IP証明書で、自動発行・自動更新されます。
 
-</details>
+**証明書はどのくらいで更新されますか？**
 
-<details>
-<summary><b>QR コードが大きすぎてスキャンできない</b></summary>
+IP証明書は約6日有効です。毎日確認し、残り2日未満で自動更新してノードを再起動し、購読を再生成します。
 
-ML-KEM-768 のリンクは約 1.6 KB です。サブスクリプション URL を使うか、リンクテキストをコピーするか、X25519 モード（メニュー 17）に切り替えて短いリンクにするか、`NO_QR=1 bash manage.sh links` で QR コードを非表示にしてください。PNG は `data/qr-vless.png` / `data/qr-hy2.png` に保存されます。
+**更新でクライアントは使えなくなりますか？**
 
-</details>
+なりません。鍵は `data/keys.env` に残り、更新や暗号切替は設定の再生成だけです。暗号切替後はリンクを再インポートしてください。
 
-<details>
-<summary><b>Xray-Docker からのアップグレード</b></summary>
+**どのクライアントが使えますか？**
 
-インストーラーを再実行すると `/opt/docker/EasyXray` とその `data/keys.env` が再利用されます。不足しているフィールド（X25519 ペア、Hy2 パスワード）はその場で補完されるため、既存クライアントはそのまま使えます。デフォルトの ML-KEM-768 native モードでは VLESS リンクは変わりません。
+v2rayN、Shadowrocket、mihomo/Clash.Meta向けにリンクと購読があります。VLESSノードにはXHTTP + REALITY + VisionとML-KEM-768 VLESS Encryption対応が必要です。
 
-</details>
+**どこにインストールされますか？**
 
-<details>
-<summary><b>ポートの変更</b></summary>
+`/opt/docker/EasyXray`。`EasyXray` でメニューを開きます。
 
-`.env` の `PORT` / `HY2_PORT` を設定し（またはインストール時のプロンプトに答え）、`docker compose up -d` を実行してください。リンクとサブスクリプションは自動で追従します。セキュリティグループの変更も忘れずに。
+## 📄 ライセンス
 
-</details>
-
-## 📄 License
-
-[MIT](LICENSE) · Copyright (c) 2026 MinimaxFlora。Xray-core と Hysteria2 はそれぞれの作者のプロジェクトです。本リポジトリはそれらをパッケージングし、設定するだけです。
+MIT。[LICENSE](LICENSE) を参照。
