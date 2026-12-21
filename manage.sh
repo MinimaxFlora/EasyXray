@@ -10,6 +10,9 @@ GREEN='\e[1;32m'
 YELLOW='\e[1;33m'
 CYAN='\e[1;36m'
 PURPLE='\e[1;35m'
+BLUE='\e[34m'
+YELLOW_N='\e[33m'
+CYAN_N='\e[36m'
 BOLD='\e[1m'
 RES='\e[0m'
 
@@ -73,6 +76,9 @@ declare -A MSG_ZH=(
     [hop_invalid]='HY2_HOP_RANGE 格式不对（应如 2800-3500）：%s，跳跃未启用'
     [sub_failed]='订阅容器启动失败，请查看日志：docker logs xray-sub'
     [deploy_done]='EasyXray 部署完成！'
+    [welcome]='(☆ω☆)✧*｡ 欢迎来到 EasyXray 世界哒！ ✧*｡(☆ω☆)'
+    [author_line]='作者：MinimaxFlora  |  仓库：https://github.com/MinimaxFlora/EasyXray'
+    [menu_title]='╭( ･ㅂ･)و ✧ 你可以选择以下操作哦：'
     [menu_update]='检测更新'
     [menu_enc]='VLESS 后量子加密切换'
     [menu_info]='节点信息'
@@ -153,6 +159,9 @@ declare -A MSG_EN=(
     [hop_invalid]='Invalid HY2_HOP_RANGE (want e.g. 2800-3500): %s; hopping disabled'
     [sub_failed]='Subscription container failed to start; check logs: docker logs xray-sub'
     [deploy_done]='EasyXray deployment complete!'
+    [welcome]='(☆ω☆)✧*｡ Welcome to EasyXray! ✧*｡(☆ω☆)'
+    [author_line]='Author: MinimaxFlora  |  Repo: https://github.com/MinimaxFlora/EasyXray'
+    [menu_title]='╭( ･ㅂ･)و ✧ Choose an action:'
     [menu_update]='Check for updates'
     [menu_enc]='Switch VLESS post-quantum encryption'
     [menu_info]='Node info'
@@ -233,6 +242,9 @@ declare -A MSG_RU=(
     [hop_invalid]='Неверный HY2_HOP_RANGE (нужно, например, 2800-3500): %s; прыжки отключены'
     [sub_failed]='Контейнер подписки не запустился; проверьте логи: docker logs xray-sub'
     [deploy_done]='Установка EasyXray завершена!'
+    [welcome]='(☆ω☆)✧*｡ Добро пожаловать в EasyXray! ✧*｡(☆ω☆)'
+    [author_line]='Автор: MinimaxFlora  |  Репозиторий: https://github.com/MinimaxFlora/EasyXray'
+    [menu_title]='╭( ･ㅂ･)و ✧ Выберите действие:'
     [menu_update]='Проверить обновления'
     [menu_enc]='Сменить постквантовое шифрование VLESS'
     [menu_info]='Информация об узле'
@@ -313,6 +325,9 @@ declare -A MSG_FA=(
     [hop_invalid]='HY2_HOP_RANGE نادرست است (مثلاً 2800-3500): %s؛ پرش غیرفعال شد'
     [sub_failed]='کانتینر اشتراک راه‌اندازی نشد؛ لاگ را ببینید: docker logs xray-sub'
     [deploy_done]='نصب EasyXray کامل شد!'
+    [welcome]='(☆ω☆)✧*｡ به EasyXray خوش آمدید! ✧*｡(☆ω☆)'
+    [author_line]='نویسنده: MinimaxFlora  |  مخزن: https://github.com/MinimaxFlora/EasyXray'
+    [menu_title]='╭( ･ㅂ･)و ✧ یک اقدام انتخاب کنید:'
     [menu_update]='بررسی به‌روزرسانی'
     [menu_enc]='تغییر رمزنگاری پساکوانتومی VLESS'
     [menu_info]='اطلاعات نود'
@@ -387,6 +402,40 @@ ok() { say "$GREEN" "$@"; }
 warn() { say "$YELLOW" "$@"; }
 err() { say "$RED" "$@" >&2; }
 
+separator() {
+    printf '%b━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%b\n' "$BLUE" "$RES"
+}
+
+# BBR-style banner: welcome, live status, author line.
+banner() {
+    separator
+    printf '%b' "$PURPLE"
+    msg welcome
+    printf '%b\n' "$RES"
+    separator
+    printf '%b' "$CYAN_N"
+    msg f_address
+    printf ': %b%s%b\n' "$GREEN" "$(env_get SERVER_ADDR '-')" "$RES"
+    printf '%bVLESS: %b%s/tcp (XHTTP + REALITY + Vision)%b\n' \
+        "$CYAN_N" "$GREEN" "$(env_get PORT 443)" "$RES"
+    printf '%bHysteria2: %b%s/udp%b\n' \
+        "$CYAN_N" "$GREEN" "$(env_get HY2_PORT 443)" "$RES"
+    printf '%b' "$CYAN_N"
+    msg f_enc
+    printf ': %b%s%b\n' "$GREEN" "$(enc_label "$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")")" "$RES"
+    separator
+    printf '%b' "$YELLOW"
+    msg author_line
+    printf '%b\n' "$RES"
+    separator
+}
+
+menu_item() {
+    printf '%b %s. %s ' "$YELLOW_N" "$1" "$2"
+    msg "$3"
+    printf '%b\n' "$RES"
+}
+
 env_get() {
     local value=""
     if [ -f "$ENV_FILE" ]; then
@@ -449,12 +498,15 @@ choose_language() {
     fa) default_num=4 ;;
     esac
     {
-        echo "EasyXray"
-        echo "1) 中文"
-        echo "2) English"
-        echo "3) Русский"
-        echo "4) فارسی"
-        printf '请选择语言 / Select language [1-4] (Enter=%s): ' "$default_num"
+        separator
+        printf '%b(☆ω☆)✧*｡ EasyXray ✧*｡(☆ω☆)%b\n' "$PURPLE" "$RES"
+        separator
+        printf '%b 1. 🌐 中文%b\n' "$YELLOW_N" "$RES"
+        printf '%b 2. 🌐 English%b\n' "$YELLOW_N" "$RES"
+        printf '%b 3. 🌐 Русский%b\n' "$YELLOW_N" "$RES"
+        printf '%b 4. 🌐 فارسی%b\n' "$YELLOW_N" "$RES"
+        separator
+        printf '%b请选择语言 / Select language [1-4] (Enter=%s): %b' "$CYAN_N" "$default_num" "$RES"
     } >&3
     local choice=""
     IFS= read -r choice <&3 || choice=""
@@ -1440,19 +1492,18 @@ do_enc_switch() {
     local current choice chosen=""
     current=$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")
     echo
-    printf '%b' "$PURPLE$BOLD"
+    separator
+    printf '%b' "$PURPLE"
     msg enc_title "$(enc_label "$current")"
     printf '%b\n' "$RES"
-    printf '%b1、' "$GREEN"
-    msg enc_native
-    printf '%b\n' "$RES"
-    printf '%b2、' "$GREEN"
-    msg enc_xorpub
-    printf '%b\n' "$RES"
-    printf '%b3、' "$GREEN"
-    msg enc_random
-    printf '%b\n' "$RES"
+    separator
+    menu_item 1 '🔐' enc_native
+    menu_item 2 '🔐' enc_xorpub
+    menu_item 3 '🔐' enc_random
+    separator
+    printf '%b' "$CYAN_N"
     msg enc_prompt
+    printf '%b' "$RES"
     if [ -r /dev/tty ]; then
         IFS= read -r choice </dev/tty || choice=""
     else
@@ -1526,22 +1577,20 @@ show_menu() {
     fi
     local choice
     while true; do
+        if [ -t 1 ]; then clear; fi
+        banner
         echo
-        printf '%bEasyXray%b\n' "$GREEN$BOLD" "$RES"
-        printf '%b1、' "$GREEN"
-        msg menu_update
+        printf '%b' "$YELLOW"
+        msg menu_title
         printf '%b\n' "$RES"
-        printf '%b2、' "$GREEN"
-        msg menu_enc
-        printf '%b\n' "$RES"
-        printf '%b3、' "$GREEN"
-        msg menu_info
-        printf '%b\n' "$RES"
-        printf '%b4、' "$GREEN"
-        msg menu_exit
-        printf '%b\n' "$RES"
-        echo
+        menu_item 1 '🔄' menu_update
+        menu_item 2 '🔐' menu_enc
+        menu_item 3 '📋' menu_info
+        menu_item 4 '🚪' menu_exit
+        separator
+        printf '%b' "$CYAN_N"
         msg menu_prompt
+        printf '%b' "$RES"
         if ! IFS= read -r choice; then
             echo
             return 0

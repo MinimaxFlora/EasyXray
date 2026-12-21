@@ -169,7 +169,7 @@ check "first_free_port udp independent" bash -c '
     [ "$(first_free_port udp 443)" = 8443 ]'
 
 check "menu has exactly 4 items" bash -c \
-    'test "$(grep -cE "msg menu_(update|enc|info|exit)" manage.sh)" = 4'
+    'test "$(grep -cE "menu_item [1-4] .* menu_(update|enc|info|exit)" manage.sh)" = 4'
 check "no removed management commands" bash -c \
     '! grep -nE "do_uninstall|do_rotate|do_backup|SHOW_MENU|manage\.sh (cert|sub|client|status|log)" manage.sh install.sh'
 check "no domain certificate option" bash -c \
