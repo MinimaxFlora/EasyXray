@@ -16,7 +16,7 @@
 [![Xray](https://img.shields.io/github/v/release/XTLS/Xray-core?label=Xray-core&color=6E4AFF)](https://github.com/XTLS/Xray-core)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-简体中文 · [繁體中文](README_zh_TW.md) · [English](README.md) · [日本語](README_ja.md) · [한국어](README_ko.md)
+简体中文 · [繁體中文](README_zh_TW.md) · [English](README.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Русский](README_ru.md) · [فارسی](README_fa.md)
 
 [**一键部署**](#-一键部署) · [**后量子加密**](#-后量子加密) · [**订阅**](#-订阅) · [**文档**](docs/README.md)
 

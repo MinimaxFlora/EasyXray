@@ -77,7 +77,8 @@ declare -A MSG_ZH=(
     [sub_failed]='订阅容器启动失败，请查看日志：docker logs xray-sub'
     [deploy_done]='EasyXray 部署完成！'
     [welcome]='(☆ω☆)✧*｡ 欢迎来到 EasyXray 世界哒！ ✧*｡(☆ω☆)'
-    [author_line]='作者：MinimaxFlora  |  仓库：https://github.com/MinimaxFlora/EasyXray'
+    [author_line]='作者：MinimaxFlora'
+    [repo_line]='仓库：https://github.com/MinimaxFlora/EasyXray'
     [menu_title]='╭( ･ㅂ･)و ✧ 你可以选择以下操作哦：'
     [menu_update]='检测更新'
     [menu_enc]='VLESS 后量子加密切换'
@@ -160,7 +161,8 @@ declare -A MSG_EN=(
     [sub_failed]='Subscription container failed to start; check logs: docker logs xray-sub'
     [deploy_done]='EasyXray deployment complete!'
     [welcome]='(☆ω☆)✧*｡ Welcome to EasyXray! ✧*｡(☆ω☆)'
-    [author_line]='Author: MinimaxFlora  |  Repo: https://github.com/MinimaxFlora/EasyXray'
+    [author_line]='Author: MinimaxFlora'
+    [repo_line]='Repo: https://github.com/MinimaxFlora/EasyXray'
     [menu_title]='╭( ･ㅂ･)و ✧ Choose an action:'
     [menu_update]='Check for updates'
     [menu_enc]='Switch VLESS post-quantum encryption'
@@ -243,7 +245,8 @@ declare -A MSG_RU=(
     [sub_failed]='Контейнер подписки не запустился; проверьте логи: docker logs xray-sub'
     [deploy_done]='Установка EasyXray завершена!'
     [welcome]='(☆ω☆)✧*｡ Добро пожаловать в EasyXray! ✧*｡(☆ω☆)'
-    [author_line]='Автор: MinimaxFlora  |  Репозиторий: https://github.com/MinimaxFlora/EasyXray'
+    [author_line]='Автор: MinimaxFlora'
+    [repo_line]='Репозиторий: https://github.com/MinimaxFlora/EasyXray'
     [menu_title]='╭( ･ㅂ･)و ✧ Выберите действие:'
     [menu_update]='Проверить обновления'
     [menu_enc]='Сменить постквантовое шифрование VLESS'
@@ -326,7 +329,8 @@ declare -A MSG_FA=(
     [sub_failed]='کانتینر اشتراک راه‌اندازی نشد؛ لاگ را ببینید: docker logs xray-sub'
     [deploy_done]='نصب EasyXray کامل شد!'
     [welcome]='(☆ω☆)✧*｡ به EasyXray خوش آمدید! ✧*｡(☆ω☆)'
-    [author_line]='نویسنده: MinimaxFlora  |  مخزن: https://github.com/MinimaxFlora/EasyXray'
+    [author_line]='نویسنده: MinimaxFlora'
+    [repo_line]='مخزن: https://github.com/MinimaxFlora/EasyXray'
     [menu_title]='╭( ･ㅂ･)و ✧ یک اقدام انتخاب کنید:'
     [menu_update]='بررسی به‌روزرسانی'
     [menu_enc]='تغییر رمزنگاری پساکوانتومی VLESS'
@@ -426,6 +430,9 @@ banner() {
     separator
     printf '%b' "$YELLOW"
     msg author_line
+    printf '%b\n' "$RES"
+    printf '%b' "$YELLOW"
+    msg repo_line
     printf '%b\n' "$RES"
     separator
 }

@@ -34,9 +34,9 @@ shortest form. The full documentation set lives in [`docs/`](docs/README.md).
 - Comments follow Clean Code, in English: explain *why*, not *what*.
   User-facing output is localized in `manage.sh` (zh/en/ru/fa); every
   message key must exist in all four languages.
-- User-visible behavior changes must update all five READMEs. All READMEs
+- User-visible behavior changes must update all seven READMEs. All READMEs
   share `assets/banner.jpg`; do not generate per-language banner variants.
-  README languages (en/zh/zh_TW/ja/ko) differ from script UI languages.
+  README languages (en/zh/zh_TW/ja/ko/ru/fa).
 - Do not create empty commits. Batch local changes, test, push once.
   Pushing to `main` publishes images; trigger it only when asked.
 - Verify before pushing: `bash tests/run.sh`, ShellCheck, `shfmt -i 4`,
