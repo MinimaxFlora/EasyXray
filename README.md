@@ -31,7 +31,7 @@ English · [简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · [�
 |  |  |
 | --- | --- |
 | 🚀 **One command** | Docker is installed if missing; keys, IP certificate, links and subscriptions are all automatic |
-| 🌐 **Four UI languages** | First run asks only for the language: 中文 / English / Русский / فارسی, then deploys fully automatically |
+| 🌐 **Four UI languages** | Install asks only for the language: 中文 / English / Русский / فارسی, then deploys fully automatically |
 | 🔐 **Post-quantum by default** | VLESS Encryption defaults to `mlkem768-random`; switch native/xorpub/random in the menu, keys never rotate |
 | 📡 **TCP + UDP** | VLESS over TCP, Hysteria2 over UDP with 2800-3500 port hopping; both default to 443 and fall forward if occupied |
 | 📜 **Fixed IP certificate** | Let’s Encrypt IP certificate issued and renewed automatically (daily check, renews at <2 days left); no domain needed |
@@ -43,7 +43,7 @@ English · [简体中文](README_zh.md) · [繁體中文](README_zh_TW.md) · [�
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-The first run asks one question — the UI language — then deploys everything automatically to `/opt/docker/EasyXray`: Docker (if missing), image pull, key generation, IP certificate, both nodes, subscriptions and the `EasyXray` shortcut command. When it finishes it prints the node info box, both links, both subscription URLs and both QR codes, and saves them to files (see below).
+Install asks one question — the UI language — then deploys everything automatically to `/opt/docker/EasyXray`: Docker (if missing), image pull, key generation, IP certificate, both nodes, subscriptions and the `EasyXray` shortcut command. When it finishes it prints one node info box containing both subscription URLs (base64 + Clash) and the paths of the saved node links and QR code images.
 
 Skip even the language question (Chinese UI, fully unattended):
 
@@ -64,7 +64,7 @@ After deployment, run `EasyXray` (or `easyxray`) anywhere:
 4 Exit
 ```
 
-That is the whole menu. Update check pulls the latest image and management script and restarts only if something changed; node info reprints links, subscriptions and QR codes.
+That is the whole menu. Update check pulls the latest image and management script and restarts only if something changed; node info reprints the same info box.
 
 ## 📦 The two nodes
 

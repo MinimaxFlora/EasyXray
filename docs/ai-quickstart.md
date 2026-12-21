@@ -9,7 +9,7 @@ container serves HTTPS subscriptions (base64 + mihomo).
 
 ```text
 install.sh (curl|bash)
-  -> choose UI language (zh/en/ru/fa, first run only)
+  -> choose UI language (zh/en/ru/fa, every interactive install)
   -> download docker-compose.yml + manage.sh to /opt/docker/EasyXray
   -> manage.sh install
        -> install Docker/compose if missing
@@ -21,7 +21,7 @@ install.sh (curl|bash)
        -> recreate xray so the Hy2 inbound appears
        -> generate subscriptions, start xray-sub (nginx HTTPS)
        -> install EasyXray/easyxray shortcut, daily renew cron
-       -> print node info box, links, subscriptions, QR codes
+       -> print one info box (subscriptions inside; link/QR paths only)
   -> EasyXray menu: 1 updates, 2 encryption switch, 3 node info, 4 exit
 ```
 

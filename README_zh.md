@@ -31,7 +31,7 @@
 |  |  |
 | --- | --- |
 | 🚀 **一条命令** | 没 Docker 自动装，密钥、IP 证书、链接、订阅全部自动生成 |
-| 🌐 **四种界面语言** | 首次运行只问语言：中文 / English / Русский / فارسی，之后全自动部署 |
+| 🌐 **四种界面语言** | 安装时只问语言：中文 / English / Русский / فارسی，之后全自动部署 |
 | 🔐 **默认后量子** | VLESS Encryption 默认 `mlkem768-random`，菜单里切换 native/xorpub/random，密钥不轮换 |
 | 📡 **TCP + UDP 双节点** | VLESS 走 TCP，Hysteria2 走 UDP 并支持 2800-3500 端口跳跃；都默认 443，被占用自动顺延 |
 | 📜 **固定 IP 证书** | Let’s Encrypt IP 证书自动申请、自动续签（每天检查，剩不到 2 天就续），不需要域名 |
@@ -43,7 +43,7 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-首次运行只问一个问题——界面语言——之后全自动部署到 `/opt/docker/EasyXray`：装 Docker（如果没有）、拉镜像、生成密钥、申请 IP 证书、启动双节点和订阅、安装 `EasyXray` 快捷命令。部署完成直接输出节点信息框、两个节点链接、两个订阅链接和两个二维码，并保存到文件（见下）。
+安装时只问一个问题——界面语言——之后全自动部署到 `/opt/docker/EasyXray`：装 Docker（如果没有）、拉镜像、生成密钥、申请 IP 证书、启动双节点和订阅、安装 `EasyXray` 快捷命令。部署完成只输出一个节点信息框，框里包含 base64 与 Clash 两个订阅链接，以及节点链接和二维码图片的保存路径。
 
 连语言也不问、全默认（中文界面）：
 
@@ -64,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 4 退出
 ```
 
-菜单就这四项。检测更新会拉取最新镜像和管理脚本，有变化才重启；节点信息会重新输出链接、订阅和二维码。
+菜单就这四项。检测更新会拉取最新镜像和管理脚本，有变化才重启；节点信息会重新输出同一个信息框。
 
 ## 📦 两个节点
 

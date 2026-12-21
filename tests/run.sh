@@ -211,5 +211,17 @@ check "READMEs reference banner" bash -c \
 check "no stale repo URLs" bash -c \
     "! grep -rn 'MinimaxFlora/Xray-Docker' --include='*.sh' --include='*.yml' --include='*.md' . | grep -v '^./.git/' | grep -v 'formerly\|Formerly\|renamed\|pre-rename'"
 
+check "acme tarball install, no get.acme.sh" bash -c \
+    'grep -q "acme.sh/archive/master.tar.gz" manage.sh && ! grep -q "get.acme.sh" manage.sh'
+check "acme deps socat and cron" bash -c \
+    'grep -q "install_pkg socat" manage.sh && grep -q "install_pkg cron" manage.sh'
+check "info box has subscriptions and paths only" bash -c \
+    'sed -n "/^show_info()/,/^}/p" manage.sh | grep -q "sub_base64" &&
+     sed -n "/^show_info()/,/^}/p" manage.sh | grep -q "f_links" &&
+     ! sed -n "/^show_info()/,/^}/p" manage.sh | grep -q "ANSIUTF8" &&
+     ! grep -q "show_qr" manage.sh'
+check "language asked on install" bash -c \
+    'grep -q "Select language" install.sh && grep -q "Select language" manage.sh'
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = "0" ]

@@ -28,29 +28,39 @@ if [ -f "$TARGET/.env" ]; then
 fi
 case "$UI_LANG" in
 zh | en | ru | fa) ;;
-*) UI_LANG="" ;;
+*) UI_LANG="zh" ;;
 esac
 
-if [ -z "$UI_LANG" ]; then
-    if [ "$AUTO" = "1" ] || [ ! -r /dev/tty ]; then
-        UI_LANG="zh"
-    else
+# Every interactive install asks the language first; Enter keeps the
+# saved one. /dev/tty is opened for real because it can exist yet
+# refuse to open in panels and some web terminals.
+if [ "$AUTO" != "1" ]; then
+    if { exec 3<>/dev/tty; } 2>/dev/null; then
+        default_num=1
+        case "$UI_LANG" in
+        en) default_num=2 ;;
+        ru) default_num=3 ;;
+        fa) default_num=4 ;;
+        esac
         {
             echo "EasyXray"
             echo "1) 中文"
             echo "2) English"
             echo "3) Русский"
             echo "4) فارسی"
-            printf '请选择语言 / Select language [1-4]: '
-        } >/dev/tty
+            printf '请选择语言 / Select language [1-4] (Enter=%s): ' "$default_num"
+        } >&3
         choice=""
-        IFS= read -r choice </dev/tty || choice=""
+        IFS= read -r choice <&3 || choice=""
+        exec 3>&- 3<&-
         case "$choice" in
+        1) UI_LANG="zh" ;;
         2) UI_LANG="en" ;;
         3) UI_LANG="ru" ;;
         4) UI_LANG="fa" ;;
-        *) UI_LANG="zh" ;;
         esac
+    else
+        echo "No interactive terminal; using language: $UI_LANG (set UI_LANG in .env to change)" >&2
     fi
 fi
 

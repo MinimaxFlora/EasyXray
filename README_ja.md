@@ -43,7 +43,7 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-初回はUI言語を1つ聞くだけで、あとは `/opt/docker/EasyXray` へ全自動デプロイします：Docker（無ければ）インストール、イメージ取得、鍵生成、IP証明書発行、両ノードと購読の起動、`EasyXray` ショートカット設置。完了するとノード情報、両リンク、両購読URL、両QRコードを表示し、ファイルにも保存します。
+初回はUI言語を1つ聞くだけで、あとは `/opt/docker/EasyXray` へ全自動デプロイします：Docker（無ければ）インストール、イメージ取得、鍵生成、IP証明書発行、両ノードと購読の起動、`EasyXray` ショートカット設置。完了すると、base64とClashの購読URL、保存したノードリンクとQRコード画像のパスを含む情報ボックスを1つだけ表示します。
 
 言語質問も省略（中国語UI、完全無人）：
 
@@ -64,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 4 終了
 ```
 
-メニューはこの4つだけです。更新確認は最新イメージと管理スクリプトを取得し、変化がある時だけ再起動します。ノード情報はリンク・購読・QRコードを再表示します。
+メニューはこの4つだけです。更新確認は最新イメージと管理スクリプトを取得し、変化がある時だけ再起動します。ノード情報は同じ情報ボックスを再表示します。
 
 ## 📦 2つのノード
 

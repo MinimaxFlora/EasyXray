@@ -100,13 +100,15 @@ declare -A MSG_ZH=(
     [f_sni]='伪装站点'
     [f_cert_expiry]='IP 证书到期'
     [f_cert_none]='未就绪'
+    [f_links]='节点链接'
+    [f_qr]='二维码'
     [vless_link]='VLESS 节点链接：'
     [hy2_link]='Hysteria2 节点链接：'
-    [sub_base64]='订阅（base64，v2rayN / 小火箭）：'
-    [sub_mihomo]='订阅（mihomo / Clash）：'
+    [sub_base64]='base64 订阅'
+    [sub_mihomo]='Clash 订阅'
     [qr_vless]='VLESS 二维码：'
     [qr_hy2]='Hysteria2 二维码：'
-    [qr_missing]='未安装 qrencode，跳过二维码（链接已给出）'
+    [qr_missing]='未安装 qrencode，跳过二维码图片'
     [files_title]='文件保存位置：'
     [firewall]='防火墙放行：%s/tcp、%s/udp、%s/udp、%s/tcp'
     [not_installed]='还没有部署节点，请先运行安装脚本'
@@ -178,13 +180,15 @@ declare -A MSG_EN=(
     [f_sni]='Camouflage site'
     [f_cert_expiry]='IP certificate expiry'
     [f_cert_none]='not ready'
+    [f_links]='Node links'
+    [f_qr]='QR codes'
     [vless_link]='VLESS link:'
     [hy2_link]='Hysteria2 link:'
-    [sub_base64]='Subscription (base64, v2rayN / Shadowrocket):'
-    [sub_mihomo]='Subscription (mihomo / Clash):'
+    [sub_base64]='base64 subscription'
+    [sub_mihomo]='Clash subscription'
     [qr_vless]='VLESS QR code:'
     [qr_hy2]='Hysteria2 QR code:'
-    [qr_missing]='qrencode is not installed; skipping QR codes (links shown above)'
+    [qr_missing]='qrencode is not installed; skipping QR code images'
     [files_title]='Saved files:'
     [firewall]='Allow in firewall: %s/tcp, %s/udp, %s/udp, %s/tcp'
     [not_installed]='No node deployed yet; run the install script first'
@@ -256,10 +260,12 @@ declare -A MSG_RU=(
     [f_sni]='Сайт маскировки'
     [f_cert_expiry]='Срок IP-сертификата'
     [f_cert_none]='не готов'
+    [f_links]='Ссылки узлов'
+    [f_qr]='QR-коды'
     [vless_link]='Ссылка VLESS:'
     [hy2_link]='Ссылка Hysteria2:'
-    [sub_base64]='Подписка (base64, v2rayN / Shadowrocket):'
-    [sub_mihomo]='Подписка (mihomo / Clash):'
+    [sub_base64]='Подписка base64'
+    [sub_mihomo]='Подписка Clash'
     [qr_vless]='QR-код VLESS:'
     [qr_hy2]='QR-код Hysteria2:'
     [qr_missing]='qrencode не установлен; QR-коды пропущены (ссылки выше)'
@@ -334,10 +340,12 @@ declare -A MSG_FA=(
     [f_sni]='سایت استتار'
     [f_cert_expiry]='انقضای گواهی IP'
     [f_cert_none]='آماده نیست'
+    [f_links]='لینک نودها'
+    [f_qr]='کدهای QR'
     [vless_link]='لینک VLESS:'
     [hy2_link]='لینک Hysteria2:'
-    [sub_base64]='اشتراک (base64، v2rayN / Shadowrocket):'
-    [sub_mihomo]='اشتراک (mihomo / Clash):'
+    [sub_base64]='اشتراک base64'
+    [sub_mihomo]='اشتراک Clash'
     [qr_vless]='کد QR مربوط به VLESS:'
     [qr_hy2]='کد QR مربوط به Hysteria2:'
     [qr_missing]='qrencode نصب نیست؛ کدهای QR رد شدند (لینک‌ها در بالا هستند)'
@@ -417,35 +425,45 @@ load_lang() {
     fi
 }
 
-# Only the first run asks; afterwards UI_LANG in .env decides.
+# Every interactive install asks; Enter keeps the saved language.
+# install.sh passes its choice via EASYXRAY_LANG to avoid asking twice.
 choose_language() {
     load_lang
-    if [ -f "$ENV_FILE" ] && valid_lang "$(env_get UI_LANG "")"; then
-        return 0
-    fi
     if valid_lang "${EASYXRAY_LANG:-}"; then
         UI_LANG="$EASYXRAY_LANG"
         return 0
     fi
-    if [ "$NONINTERACTIVE" = "1" ] || [ ! -r /dev/tty ]; then
-        UI_LANG="zh"
+    if [ "$NONINTERACTIVE" = "1" ]; then
         return 0
     fi
+    # /dev/tty can exist yet refuse to open (panels, some web terminals);
+    # test by opening it so the picker never fails silently.
+    if ! { exec 3<>/dev/tty; } 2>/dev/null; then
+        echo "No interactive terminal; using language: $UI_LANG (set UI_LANG in .env to change)" >&2
+        return 0
+    fi
+    local default_num=1
+    case "$UI_LANG" in
+    en) default_num=2 ;;
+    ru) default_num=3 ;;
+    fa) default_num=4 ;;
+    esac
     {
         echo "EasyXray"
         echo "1) 中文"
         echo "2) English"
         echo "3) Русский"
         echo "4) فارسی"
-        printf '请选择语言 / Select language [1-4]: '
-    } >/dev/tty
+        printf '请选择语言 / Select language [1-4] (Enter=%s): ' "$default_num"
+    } >&3
     local choice=""
-    IFS= read -r choice </dev/tty || choice=""
+    IFS= read -r choice <&3 || choice=""
+    exec 3>&- 3<&-
     case "$choice" in
+    1) UI_LANG="zh" ;;
     2) UI_LANG="en" ;;
     3) UI_LANG="ru" ;;
     4) UI_LANG="fa" ;;
-    *) UI_LANG="zh" ;;
     esac
 }
 
@@ -716,15 +734,45 @@ cert_matches_ip() {
 ensure_acme() {
     if [ ! -x "$ACME" ]; then
         info acme_installing
-        curl -fsSL https://get.acme.sh | sh >/dev/null 2>&1 || {
+        # Standalone HTTP-01 needs socat; renewal needs a cron daemon.
+        command -v socat >/dev/null 2>&1 || install_pkg socat || true
+        command -v openssl >/dev/null 2>&1 || install_pkg openssl || true
+        if [ ! -d /etc/cron.d ]; then
+            install_pkg cron || install_pkg cronie || true
+            mkdir -p /etc/cron.d 2>/dev/null || true
+        fi
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl enable --now cron >/dev/null 2>&1 ||
+                systemctl enable --now crond >/dev/null 2>&1 || true
+        fi
+        # The online installer refuses to run without crontab, so
+        # install from the release tarball instead, with
+        # GitHub mirrors for networks where github.com is unreachable.
+        local tmp url log="$DATA_DIR/acme-install.log"
+        tmp=$(mktemp -d)
+        mkdir -p "$DATA_DIR" "$tmp/src"
+        : >"$log"
+        for url in \
+            "https://github.com/acmesh-official/acme.sh/archive/master.tar.gz" \
+            "https://gh-proxy.com/https://github.com/acmesh-official/acme.sh/archive/master.tar.gz" \
+            "https://ghfast.top/https://github.com/acmesh-official/acme.sh/archive/master.tar.gz" \
+            "https://gitee.com/neilpang/acme.sh/repository/archive/master.tar.gz"; do
+            if curl -fsSL --connect-timeout 15 --max-time 120 "$url" -o "$tmp/acme.tar.gz" >>"$log" 2>&1 &&
+                tar xzf "$tmp/acme.tar.gz" -C "$tmp/src" --strip-components=1 >>"$log" 2>&1 &&
+                (cd "$tmp/src" && ./acme.sh --install --force --no-cron --no-profile >>"$log" 2>&1) &&
+                [ -x "$ACME" ]; then
+                break
+            fi
+            rm -rf "$tmp/src"
+            mkdir -p "$tmp/src"
+        done
+        rm -rf "$tmp"
+        if [ ! -x "$ACME" ]; then
             err acme_failed
+            tail -n 15 "$log" >&2 2>/dev/null || true
             return 1
-        }
+        fi
     fi
-    [ -x "$ACME" ] || {
-        err acme_failed
-        return 1
-    }
     # Our own daily cron owns renewal and port 80; acme.sh's cron would
     # race it for the same port.
     "$ACME" --uninstall-cronjob >/dev/null 2>&1 || true
@@ -1121,8 +1169,9 @@ start_sub() {
     }
 }
 
-show_qr() {
-    local text="$1" file="$2" label_key="$3"
+# QR codes are saved as PNG files; the info box only names the paths.
+make_qr() {
+    local text="$1" file="$2"
     [ -n "$text" ] || return 0
     if ! command -v qrencode >/dev/null 2>&1; then
         install_pkg qrencode || true
@@ -1131,11 +1180,6 @@ show_qr() {
         warn qr_missing
         return 0
     fi
-    # Lowest error correction + half-height blocks keep the long
-    # post-quantum link from flooding the terminal.
-    ok "$label_key"
-    qrencode -t ANSIUTF8small -l L -m 1 "$text" 2>/dev/null ||
-        qrencode -t ANSIUTF8 -l L -m 1 "$text" 2>/dev/null || true
     if qrencode -o "$file" -s 3 -l L -m 1 "$text" 2>/dev/null; then
         chmod 600 "$file"
     fi
@@ -1154,17 +1198,25 @@ enc_label() {
 }
 
 show_info() {
-    local header_key="${1:-info_title}" link hy2_link addr expiry
+    local header_key="${1:-info_title}" link hy2_link addr expiry sub1 sub2
     link=$(get_link)
     hy2_link=$(get_hy2_link)
     if [ -z "$link" ]; then
         err not_installed
         return 1
     fi
+    make_qr "$link" "$DATA_DIR/qr-vless.png"
+    [ -n "$hy2_link" ] && make_qr "$hy2_link" "$DATA_DIR/qr-hy2.png"
     addr=$(info_get address)
     [ -n "$addr" ] || addr=$(env_get SERVER_ADDR "")
     expiry=$(cert_expiry)
     [ -n "$expiry" ] || expiry=$(msg f_cert_none)
+    sub1=$(msg f_cert_none)
+    sub2=$(msg f_cert_none)
+    if [ -s "$SUB_DIR/urls.txt" ]; then
+        sub1=$(sed -n '1p' "$SUB_DIR/urls.txt")
+        sub2=$(sed -n '2p' "$SUB_DIR/urls.txt")
+    fi
     echo
     printf '%b==================================================%b\n' "$PURPLE" "$RES"
     printf '%b  ' "$GREEN$BOLD"
@@ -1178,29 +1230,11 @@ show_info() {
     printf '  %s: %s\n' "$(msg f_enc)" "$(enc_label "$(env_get VLESS_ENC "$DEFAULT_VLESS_ENC")")"
     printf '  %s: %s\n' "$(msg f_sni)" "$(env_get SNI "$DEFAULT_SNI")"
     printf '  %s: %s\n' "$(msg f_cert_expiry)" "$expiry"
+    printf '  %s: %s\n' "$(msg sub_base64)" "$sub1"
+    printf '  %s: %s\n' "$(msg sub_mihomo)" "$sub2"
+    printf '  %s: %s\n' "$(msg f_links)" "$LINKS_FILE"
+    printf '  %s: %s , %s\n' "$(msg f_qr)" "$DATA_DIR/qr-vless.png" "$DATA_DIR/qr-hy2.png"
     printf '%b==================================================%b\n' "$PURPLE" "$RES"
-    ok vless_link
-    printf '%b%s%b\n' "$CYAN" "$link" "$RES"
-    if [ -n "$hy2_link" ]; then
-        ok hy2_link
-        printf '%b%s%b\n' "$CYAN" "$hy2_link" "$RES"
-    else
-        warn hy2_not_ready
-    fi
-    if [ -s "$SUB_DIR/urls.txt" ]; then
-        ok sub_base64
-        printf '%b%s%b\n' "$CYAN" "$(sed -n '1p' "$SUB_DIR/urls.txt")" "$RES"
-        ok sub_mihomo
-        printf '%b%s%b\n' "$CYAN" "$(sed -n '2p' "$SUB_DIR/urls.txt")" "$RES"
-    fi
-    show_qr "$link" "$DATA_DIR/qr-vless.png" qr_vless
-    [ -n "$hy2_link" ] && show_qr "$hy2_link" "$DATA_DIR/qr-hy2.png" qr_hy2
-    ok files_title
-    echo "  $LINKS_FILE"
-    echo "  $SUB_DIR/urls.txt"
-    echo "  $DATA_DIR/qr-vless.png"
-    echo "  $DATA_DIR/qr-hy2.png"
-    echo "  $INFO_FILE"
     warn firewall "$(env_get PORT 443)" "$(env_get HY2_PORT 443)" \
         "$(env_get HY2_HOP_RANGE "$DEFAULT_HOP_RANGE")" "$(env_get SUB_PORT 8443)"
     ok shortcut_hint

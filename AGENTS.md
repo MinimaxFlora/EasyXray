@@ -15,11 +15,15 @@ shortest form. The full documentation set lives in [`docs/`](docs/README.md).
 - The certificate is a **fixed IP certificate** (Let's Encrypt shortlived
   via acme.sh, HTTP-01, daily cron renewal). There is no
   domain-certificate option; do not add one back.
-- First install asks only for the UI language (zh/en/ru/fa, persisted as
-  `UI_LANG` in `.env`), then deploys fully automatically to
+- Every interactive install asks only for the UI language (zh/en/ru/fa,
+  persisted as `UI_LANG` in `.env`, Enter keeps it), then deploys
+  fully automatically to
   `/opt/docker/EasyXray`. The `EasyXray` menu has exactly four items:
   check for updates, post-quantum encryption switch, node info, exit.
-  Do not add menu items or management subcommands.
+  Do not add menu items or management subcommands. Deploy completion
+  and node info print one info box only: subscriptions inside the box,
+  node links and QR codes saved as files with paths named in the box,
+  never printed directly.
 - `VLESS_ENC` defaults to `mlkem768-random`. The menu offers the three
   ML-KEM-768 modes; the entrypoint still accepts `x25519-*` from `.env`.
   Both authentication pairs live in `data/keys.env`, so switching mode

@@ -43,7 +43,7 @@
 curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.sh | sudo bash
 ```
 
-첫 실행 때는 UI 언어 하나만 묻고, 이후 `/opt/docker/EasyXray`에 전부 자동으로 배포합니다. Docker 설치(없는 경우), 이미지 받기, 키 생성, IP 인증서 발급, 두 노드와 구독 시작, `EasyXray` 바로가기 설치까지 자동입니다. 완료되면 노드 정보, 두 링크, 두 구독 URL, 두 QR 코드를 출력하고 파일에도 저장합니다.
+첫 실행 때는 UI 언어 하나만 묻고, 이후 `/opt/docker/EasyXray`에 전부 자동으로 배포합니다. Docker 설치(없는 경우), 이미지 받기, 키 생성, IP 인증서 발급, 두 노드와 구독 시작, `EasyXray` 바로가기 설치까지 자동입니다. 완료되면 base64와 Clash 구독 URL, 저장된 노드 링크와 QR 코드 이미지 경로가 담긴 정보 상자 하나만 출력합니다.
 
 언어 질문까지 생략(중국어 UI, 완전 무인):
 
@@ -64,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/MinimaxFlora/EasyXray/main/install.
 4 종료
 ```
 
-메뉴는 이 네 가지뿐입니다. 업데이트 확인은 최신 이미지와 관리 스크립트를 받아 변경이 있을 때만 재시작합니다. 노드 정보는 링크·구독·QR 코드를 다시 출력합니다.
+메뉴는 이 네 가지뿐입니다. 업데이트 확인은 최신 이미지와 관리 스크립트를 받아 변경이 있을 때만 재시작합니다. 노드 정보는 같은 정보 상자를 다시 출력합니다.
 
 ## 📦 두 노드
 

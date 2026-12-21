@@ -5,7 +5,7 @@
 | Piece | Role |
 | --- | --- |
 | `install.sh` | Bootstrap: language choice, download runtime files to `/opt/docker/EasyXray`, hand over to `manage.sh install` |
-| `manage.sh` | Deployment and management: Docker setup, ports, hop rule, IP certificate, subscriptions, QR/info display, update check, encryption switch, renewal |
+| `manage.sh` | Deployment and management: Docker setup, ports, hop rule, IP certificate, subscriptions, QR files, info box, update check, encryption switch, renewal |
 | `docker/entrypoint.sh` | In-container: generate/persist secrets, render `server.json`/`client.json`/links, validate with `xray run -test`, exec Xray |
 | `docker-compose.yml` | `xray` node container + `xray-sub` nginx subscription container (profile `sub`) |
 | `Dockerfile` | Official Xray binary + geo data copied into Alpine (the official image is distroless, so the shell entrypoint cannot run in it) |
