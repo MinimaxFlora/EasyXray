@@ -508,10 +508,10 @@ choose_language() {
         separator
         printf '%b(☆ω☆)✧*｡ EasyXray ✧*｡(☆ω☆)%b\n' "$PURPLE" "$RES"
         separator
-        printf '%b 1. 🌐 中文%b\n' "$YELLOW_N" "$RES"
-        printf '%b 2. 🌐 English%b\n' "$YELLOW_N" "$RES"
-        printf '%b 3. 🌐 Русский%b\n' "$YELLOW_N" "$RES"
-        printf '%b 4. 🌐 فارسی%b\n' "$YELLOW_N" "$RES"
+        printf '%b 1. 🇨🇳 中文%b\n' "$YELLOW_N" "$RES"
+        printf '%b 2. 🇺🇸 English%b\n' "$YELLOW_N" "$RES"
+        printf '%b 3. 🇷🇺 Русский%b\n' "$YELLOW_N" "$RES"
+        printf '%b 4. 🇮🇷 فارسی%b\n' "$YELLOW_N" "$RES"
         separator
         printf '%b请选择语言 / Select language [1-4] (Enter=%s): %b' "$CYAN_N" "$default_num" "$RES"
     } >&3

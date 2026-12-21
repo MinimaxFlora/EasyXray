@@ -46,10 +46,10 @@ if [ "$AUTO" != "1" ]; then
             printf '\e[34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'
             printf '\e[1;35m(☆ω☆)✧*｡ EasyXray ✧*｡(☆ω☆)\e[0m\n'
             printf '\e[34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'
-            printf '\e[33m 1. 🌐 中文\e[0m\n'
-            printf '\e[33m 2. 🌐 English\e[0m\n'
-            printf '\e[33m 3. 🌐 Русский\e[0m\n'
-            printf '\e[33m 4. 🌐 فارسی\e[0m\n'
+            printf '\e[33m 1. 🇨🇳 中文\e[0m\n'
+            printf '\e[33m 2. 🇺🇸 English\e[0m\n'
+            printf '\e[33m 3. 🇷🇺 Русский\e[0m\n'
+            printf '\e[33m 4. 🇮🇷 فارسی\e[0m\n'
             printf '\e[34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\e[0m\n'
             printf '\e[36m请选择语言 / Select language [1-4] (Enter=%s): \e[0m' "$default_num"
         } >&3
